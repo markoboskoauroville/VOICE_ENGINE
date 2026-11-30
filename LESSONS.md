@@ -1,5 +1,11 @@
 # LESSONS
 
+0. **Ducking (30.11.2026).** Lowering the Mac's volume (Voice to Text's way) would lower the voice too; the per-app way is a
+   process tap without the voice, replayed quieter. But: duck only while the voice really sounds (a reading held by MicGuard
+   kept everything down 18 s with nothing spoken, Marko: "Everything is ducked"); apps under SoundSource (ARK) are not seen
+   by a device tap; measure a replayed tone for a clean -20 dB before any test he can hear. A test that switches the output
+   to BlackHole silences his own listening too (Chrome was playing): ask first.
+
 1. **The highlight is MA Reader web's** (`~/.maread-web/static/index.html`, `clockSample`, `highlightWordAt`):
    a predicted clock on wall time, eased halfway to each real position, snapped when 0.35 s off; the lit word
    is the last started at clock + 50 ms; the last word lets go 0.12 s after its end. Copied, not reinvented.
