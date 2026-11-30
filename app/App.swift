@@ -6,6 +6,7 @@
 // the controls are named for what they do (SUBTITLES, BACKGROUND, MAIN SCREEN); "OFF, ANSWERS NOT READ" is gone (it fed
 // only the Stop hook subtitle_answer.py, taken out on 31.10.2026). Before v20 this app was Claude to Marko Voice.
 //
+// v65 (30.11.2026, Marko: "while it talks that it ducks the audio currently playing, same as our transcription app has"): THE DUCK, Duck.swift. While she speaks every other sound on the default output goes 20 dB down (a CoreAudio process tap without the voice, played again quieter), back in 1 s after the last reading; the Mac's volume is never touched. LOWER OTHER SOUND ON / OFF in the SPEAKERS tab (UserDefaults duckOthers, on by default), AX buttons duck-on / duck-off.
 // v63 (17.11.2026): the count "(N)" of waiting readings at the end of the main window's first row and of the band's keys (QUEUE_N / queueText() in Subtitle.swift, one source).
 // v64 (21.11.2026, Marko: "put the voice engine switch on off. And then all session speaks or all sessions are quiet. Very simple. I am missing the button at the top"): ONE button at the very top, VOICE ENGINE ON (green) / VOICE ENGINE OFF (grey), AX button `voice-engine-switch`. It reads and writes ~/.mantra/voice_engine_state ("on" / "off", missing = on), the file langsay, phonesay and MANTRA_VOICE POST /speak obey; it follows `voiceengine on|off` from a terminal within a second; switching off also stops the reading and empties the queue. The app being open or closed changes nothing, the file rules. The old ON / OFF row (the server process) stays, its label is now SERVER.
 // v62 (17.11.2026): CLEAR QUEUE (N) next to ON/OFF in the main window (Switch.clearQueue, SwitchRow), POST /speak/queue/clear; one place only (the v61 key on the subtitle band is gone).
@@ -27,7 +28,7 @@ import AppKit
 // other window (NSWindow.level .floating), kept in UserDefaults "onTop" and applied when the window opens; TOP and ✕
 // are Accessibility buttons `top`, `close`. ON / OFF themselves are left as they were. Answer Claude (Mantra) got its
 // own first row: ON OFF · ANSWER CLAUDE · TOP ✕ (reply/main.swift).
-let VERSION = 64
+let VERSION = 65
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -470,6 +471,21 @@ struct SpeakersRow: View {
     }
 }
 
+// v65: the duck's one setting (Duck.swift). Marko asked for it on; OFF leaves every other sound as it is while she speaks.
+struct DuckRow: View {
+    @State var on = OtherSound.enabled
+    var body: some View {
+        Row(name: "LOWER OTHER SOUND WHILE SHE SPEAKS", value: on ? "ON, 20 dB DOWN" : "OFF") {
+            HStack {
+                Word(text: "ON", on: on) { set(true) }.axButton("Lower other sound on", id: "duck-on", value: on ? "on" : "off") { set(true) }
+                Word(text: "OFF", on: !on) { set(false) }.axButton("Lower other sound off", id: "duck-off", value: on ? "off" : "on") { set(false) }
+                Spacer()
+            }
+        }
+    }
+    func set(_ v: Bool) { OtherSound.enabled = v; on = v }
+}
+
 // v13 (19.10.2026). Marko: "in that window at the top voice engine on off so I can turn it off": OFF stops the reading
 // now (/speak/stop) and is kept in subtitle.json as `voice: false`, which the Stop hook subtitle_answer.py obeys, so no
 // answer is read until ON. The voice server itself keeps running (this app never starts or stops it).
@@ -576,7 +592,7 @@ struct Settings: View {
             }
             Divider().overlay(GREY.opacity(0.35))
             switch tab {
-            case "SPEAKERS": SpeakersRow(o: outputs)
+            case "SPEAKERS": SpeakersRow(o: outputs); DuckRow()
             case "VOICE": EngineRow(e: engine)
             case "SUBTITLES":
                 VStack(alignment: .leading, spacing: 18) {
@@ -785,6 +801,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--test-subtitle") { Owner.shared.testing = true; SubtitleEngine.shared.test(i + 1 < a.count ? a[i + 1] : "Marko, this is a test of the subtitle.", 8); return }
         Updater.checkAtStart()                  // v50: asks to update at start (MANTRA_MANIFEST kits/mac-updater)
         Owner.shared.begin()                    // v31: this app IS the engine: the voice comes and goes with it
+        OtherSound.shared.start()               // v65: the other sound goes down while she speaks (Duck.swift)
         // v9 (18.10.2026): brought back by the star at login (--login), the subtitle runs and the window waits
         if a.contains("--login") { return }
         openSettings()

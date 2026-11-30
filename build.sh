@@ -22,6 +22,7 @@ cat > "$APP/Contents/Info.plist" <<PL
 <key>CFBundleVersion</key><string>$V</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
+<key>NSAudioCaptureUsageDescription</key><string>While the Voice Engine speaks, it lowers the other sound of the Mac so you hear the voice (the duck).</string>
 </dict></plist>
 PL
 mkdir -p "$APP/Contents/Resources"; cp icon/subtitle.icns "$APP/Contents/Resources/AppIcon.icns"
