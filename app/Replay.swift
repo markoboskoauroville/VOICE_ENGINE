@@ -44,7 +44,9 @@ final class ReplayPlayer: NSObject {
         }
         if replaying && Date().timeIntervalSince(startedAt) > 2 { replaying = false }
         if replaying { show(); return }
-        if let r = newest(), ts(r) > dismissedTs() { record = r; show() } else { record = nil; remove() }
+        // v66 (Marko, 5.12.2026: "after you play the voice, you need to remove the voice player from my menu bar. I don't want
+        // to see it"): when a reading has ended nothing stays in the menu bar; the replay items are never shown after it.
+        record = nil; remove()
     }
 
     private func symbol(_ name: String, _ desc: String) -> NSImage? {
