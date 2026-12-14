@@ -104,3 +104,8 @@ Poll the mouse (macOS draws a status item once per display, only one copy owns t
 
 ## 21.11.2026: the switch lives in a file, not in the app
 Sessions must be silent whether the app runs or not, so the state is `~/.mantra/voice_engine_state` and every speaker reads it itself (langsay before its imports, phonesay, voiced /speak). The app is only a mirror with a button. A gate in one caller would be forgotten by the others: put it at the lowest point each path shares. voiced.py runs under launchd and reads the file per request, so no restart is needed for later changes, only once for the new code (`voicectl restart`).
+
+## 14.12.2026 (v68): a band that never goes is a bug, whatever the setting
+- v67's ALWAYS ON (and linger FOREVER before it) meant: nothing ever took the band down. Marko read it as "stuck". Every window needs an end that does not depend on one timer: a state machine with a watchdog that compares the window with the server's truth (/speaking idle) and clears within a fixed time.
+- The guard used to PAUSE the voice while Marko dictated and RESUME 0.8 s after; with F1-to-paste that resumes right after his dictation. Dictation now INTERRUPTS (MANTRA_VOICE interrupt_reading): stop, queue dropped, nothing resumes.
+- A comment appended to a Swift line can swallow its `{` (again, in a python replace). Read the diff before pushing.
