@@ -335,3 +335,8 @@ Status: `QUEUE_N` / `queueText()` (Subtitle.swift) is the one source, written by
 > "Yes, now you are here. Give subtitles on the BenQ, please." ... a minute later: "Actually, subtitles on the whole screen all the time, please."
 
 **Status:** saved first; built in v67 (settings ALWAYS ON and SCREEN: BENQ, WHOLE WIDTH; clicks pass through except over the keys).
+
+## 14.12.2026 (v68): subtitles go by themselves; F1 stops the voice; enterprise grade (Marko, 14.12.2026)
+> "Again, the voice engine died. It doesn't talk to me, and this subtitle is nonstop on screen. Listen, if I press F1 to talk with you with Speechify or Vox engine, and then I press F1 again to paste the text, then Vox voice engine continues to read and showing the subtitles. When you read to the end, subtitles go by themselves. They are stuck on the screen, motherfucker. All these days, please make the application enterprise grade and the quality of hacker."
+
+**Status:** saved first. Quick fix at once (alwaysOn false in ~/.config/subtitle.json, the stuck band hidden); v68: alwaysOn default false, band state machine + watchdog, F1/dictation interrupts the voice for good (MANTRA_VOICE MicGuard), self-test at launch, error line in the band.

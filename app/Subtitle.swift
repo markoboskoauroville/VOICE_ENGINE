@@ -38,7 +38,14 @@ struct Speaking: Decodable {
     var on: Bool; var speed: Double?; var queue: Int?; var paused: Bool?; var phase: String?; var i: Int?; var n: Int?; var sentence: String?; var pos: Double?; var words: [SubWord]?
     var from: String?        // v50: who is talking (a Claude Code session name), written at the top of the blob
     var held: String?        // v21: why the engine holds this reading ('' when it does not)
+    var state: String?       // v68: the engine's one state: idle | speaking | interrupted | error (MANTRA_VOICE EngineState)
+    var state_why: String?   // v68: why it is in that state
+    var error: String?       // v68: the reading's last error, shown as one short line in the band
 }
+
+/// v68 (Marko, 14.12.2026: "They are stuck on the screen ... make the application enterprise grade"): the band's ONE state,
+/// owned by SubtitleEngine alone (nothing else opens or closes a panel). Every transition is logged to subtitle.log.
+enum BandState: String { case hidden, live, lingering, notice, test }
 
 // v30 (Marko, 4.11.2026: "When I press Stop ... the sub icon is left on the title bar. Everything should exit"; his v29
 // words: "Stop stops the talking completely. It exits the engine"). The subtitle's STOP ends the reading, waits for the
@@ -451,9 +458,22 @@ final class SubtitleEngine {
     var dismissed = false; var dismissedN = -1      // clicked away: the voice goes on unseen until the next reading
     // MA Reader's clock: predicted between answers, eased toward each answer, snapped when far off
     var pred = -1.0, wall = 0.0, sentence = -1, playing = false
+    // v68: the band's state machine and its watchdog
+    private(set) var band: BandState = .hidden
+    var lastOn = Date()                  // the last answer that said a reading is on
+    var lastAnswer = Date()              // the last answer at all (the server may be down or restarting)
+    var noticeTimer: Timer?
+    var shownError = ""                  // the error line already shown for this reading
+    func setBand(_ b: BandState, _ why: String) {
+        if b == band { return }
+        subLog("band: \(band.rawValue) -> \(b.rawValue) (\(why))")
+        band = b
+    }
+    /// the voice is gone and the band is still up longer than linger + 3 s: clear it (the watchdog of v68)
+    var watchdogLimit: Double { max(conf.linger, 0) + 3 }
 
     func start() {
-        DistributedNotificationCenter.default().addObserver(forName: Notification.Name(HIDE_NOTE), object: nil, queue: .main) { [weak self] _ in self?.hide() }
+        DistributedNotificationCenter.default().addObserver(forName: Notification.Name(HIDE_NOTE), object: nil, queue: .main) { [weak self] _ in self?.hide("hide notification") }
         NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification, object: nil, queue: .main) { [weak self] _ in
             guard let self = self, !self.subs.isEmpty else { return }
             self.drop(); self.open(); self.show(self.text, self.words)      // a display plugged in or out
@@ -469,6 +489,7 @@ final class SubtitleEngine {
             }
         }
         Timer.scheduledTimer(withTimeInterval: 0.2, repeats: true) { [weak self] _ in self?.pollOnce() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in self?.selfTest() }    // v68
     }
 
     // the right keys are laid at the screen's right edge, the left ones at its left
@@ -631,26 +652,58 @@ final class SubtitleEngine {
 
     /// v43: HIDE (the button): the subtitle goes and stays gone until the reading ends; the voice reads on
     func hideByClick() { dismissed = true; hide() }
-    func hide() {
+    func hide(_ why: String = "hide") {
         tick?.invalidate(); tick = nil
         lingerTimer?.invalidate(); lingerTimer = nil
+        noticeTimer?.invalidate(); noticeTimer = nil
+        testTimer?.invalidate(); testTimer = nil
         following = false; playing = false
         drop()
+        setBand(.hidden, why)
+    }
+    /// v68 (no silent failure): one short line in the band, then it clears by itself
+    func notice(_ line: String, _ seconds: Double = 4) {
+        hide("a notice replaces it")
+        subLog("notice: " + line)
+        open(); show(line, [])
+        if subs.isEmpty { return }                      // subtitles switched off: the log has it
+        setBand(.notice, line)
+        noticeTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
+            self?.noticeTimer = nil; self?.hide("the notice ends")
+        }
+    }
+    /// v68: at launch: the settings file, the screens and the voice server are checked and the result logged; a server that
+    /// still does not answer after 15 s is said in the band
+    func selfTest(_ attempt: Int = 1) {
+        let c = SubtitleSettings.load()
+        var r = URLRequest(url: URL(string: VOICE_URL + "/health")!); r.timeoutInterval = 2
+        URLSession.shared.dataTask(with: r) { d, _, e in
+            let ok = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }?["ok"] as? Bool ?? false
+            DispatchQueue.main.async {
+                subLog("selftest #\(attempt): v\(VERSION) health=\(ok ? "ok" : "FAIL " + (e?.localizedDescription ?? "no answer")) subtitles=\(c.subtitles) alwaysOn=\(c.alwaysOn) linger=\(c.linger) benq=\(c.benq) screens=\(NSScreen.screens.count) band=\(self.band.rawValue)")
+                if ok { return }
+                if attempt < 3 { DispatchQueue.main.asyncAfter(deadline: .now() + 7) { self.selfTest(attempt + 1) } }
+                else { self.notice("Voice server is not answering") }
+            }
+        }.resume()
     }
     // a look without a reading: the subtitle with this text for some seconds (for testing the design)
     func test(_ t: String, _ seconds: Double = 8) {
         drop(); open(); show(t, [])
+        setBand(.test, "test for \(Int(seconds)) s")
         testTimer?.invalidate()
         testTimer = Timer.scheduledTimer(withTimeInterval: seconds, repeats: false) { [weak self] _ in
-            self?.testTimer = nil; if self?.following == false { self?.drop() }
+            self?.testTimer = nil; if self?.following == false { self?.hide("the test ends") }
         }
     }
     func follow() {
         lingerTimer?.invalidate(); lingerTimer = nil
         dismissed = false
         if subs.isEmpty || !following { quiet = 0; shownI = -1; text = "" }
+        noticeTimer?.invalidate(); noticeTimer = nil
         open()
         following = true
+        setBand(subs.isEmpty ? .hidden : .live, "a reading is on")
         if tick == nil { tick = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.frame() } }
     }
     // A CLICK ANSWERS (3.10.2026): the box opens (one at a time) and the band steps aside while he types
@@ -697,7 +750,10 @@ final class SubtitleEngine {
         polling = true; pollSince = Date()
         URLSession.shared.dataTask(with: r) { d, _, _ in
             let st = d.flatMap { try? JSONDecoder().decode(Speaking.self, from: $0) }
-            DispatchQueue.main.async { self.polling = false; if let st = st { self.heard(st) } }
+            DispatchQueue.main.async {
+                self.polling = false
+                if let st = st { self.lastAnswer = Date(); self.heard(st) } else { self.noAnswer() }
+            }
         }.resume()
     }
     var pause = PauseSync()          // v39: the rule lives in VOICE_ENGINE_UNIVERSAL (SPEC.md §3), shared with the phones
@@ -724,7 +780,32 @@ final class SubtitleEngine {
     func paintPause() {
         for s in subs { for k in s.keyViews where k.text == "PAUSE" { k.rename(pause.label, pause.symbol) } }
     }
+    /// v68: the server did not answer (down, restarting, hung): a band left up goes within 3 s, with one line saying why
+    func noAnswer() {
+        guard !subs.isEmpty, band == .live || band == .lingering else { return }
+        if Date().timeIntervalSince(lastAnswer) >= 3 { notice("Voice server stopped answering", 3) }
+    }
     func heard(_ st: Speaking) {
+        // v68 (Marko, 14.12.2026: "When you read to the end, subtitles go by themselves"): the voice was interrupted
+        // (he dictates: F1), it is gone at once, no linger
+        if st.state == "interrupted" && !st.on {
+            if band == .live || band == .lingering { hide("interrupted: " + (st.state_why ?? "")) }
+            dismissed = false
+        }
+        // v68: an error is one short line, then it clears
+        if st.state == "error", let e = st.error, !e.isEmpty, e != shownError {
+            shownError = e
+            notice("Voice error: " + String(e.prefix(60)))
+            return
+        }
+        if st.on { lastOn = Date(); if st.state != "error" { shownError = "" } }
+        // v68 THE WATCHDOG: the voice is off and the band is still up (a missed linger, a lost timer, a restart, a test that
+        // never ended): gone within linger + 3 s. alwaysOn (his explicit choice in the settings) is the only exception.
+        if !st.on, !subs.isEmpty, band != .notice, band != .test, !conf.alwaysOn,
+           Date().timeIntervalSince(lastOn) > watchdogLimit {
+            hide("watchdog: the voice is idle, the band was still up")
+        }
+        if band == .test, testTimer == nil, !st.on { hide("watchdog: a test band without its timer") }
         if pause.sync(st.paused ?? false) { paintPause() }
         if let sp = st.speed, abs(sp - speed) > 0.01 { speed = sp; paintSpeed() }
         QUEUE_N = st.queue ?? 0
@@ -735,6 +816,7 @@ final class SubtitleEngine {
         if !following {
             // a reading began (or goes on after he clicked it away: then only a new reading brings it back)
             guard st.on else { dismissed = false; return }
+            if band == .notice && noticeTimer != nil { return }      // v68: a notice keeps its seconds, then the reading shows
             if dismissed && (st.n ?? -1) == dismissedN { return }
             follow()
         }
@@ -743,9 +825,11 @@ final class SubtitleEngine {
             if lit != -1 { lit = -1; paint(-1) }
             quiet += 1
             // the voice has ended: the last sentence stays a while, so PREVIOUS can still be pressed (0: until clicked)
-            if quiet == 3 && lingerTimer == nil && conf.linger > 0 && !conf.alwaysOn {
-                lingerTimer = Timer.scheduledTimer(withTimeInterval: conf.linger, repeats: false) { [weak self] _ in
-                    self?.lingerTimer = nil; self?.hide()
+            if quiet == 3 && lingerTimer == nil && !conf.alwaysOn {
+                setBand(.lingering, "the voice ended, \(conf.linger) s")
+                // v68: linger 0 used to mean "until clicked": that is how a band stayed stuck; now 0 = it goes at once
+                lingerTimer = Timer.scheduledTimer(withTimeInterval: max(conf.linger, 0.1), repeats: false) { [weak self] _ in
+                    self?.lingerTimer = nil; self?.hide("linger over")
                 }
             }
             return
@@ -753,6 +837,7 @@ final class SubtitleEngine {
         dismissedN = st.n ?? -1
         quiet = 0
         lingerTimer?.invalidate(); lingerTimer = nil
+        if band == .lingering || band == .hidden, !subs.isEmpty { setBand(.live, "the voice goes on") }
         let sent = st.sentence ?? ""
         if st.phase == "making" && sent.isEmpty { if text != "…" { show("…", []) }; return }
         if (st.i ?? -1) != shownI || text != sent { shownI = st.i ?? -1; show(sent, st.words ?? []) }

@@ -28,7 +28,7 @@ import AppKit
 // other window (NSWindow.level .floating), kept in UserDefaults "onTop" and applied when the window opens; TOP and ✕
 // are Accessibility buttons `top`, `close`. ON / OFF themselves are left as they were. Answer Claude (Mantra) got its
 // own first row: ON OFF · ANSWER CLAUDE · TOP ✕ (reply/main.swift).
-let VERSION = 67
+let VERSION = 68
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -45,7 +45,7 @@ struct SubtitleSettings: Codable, Equatable {
     var bandmain: Bool = true       // v7: the band on the main (big) screen; off = letters only there (Marko, 13.10.2026)
     var subtitles: Bool = true      // v10: the blob's CC, the subtitle on or off (Marko, 19.10.2026)
     var voice: Bool = true          // v13: THE VOICE ENGINE ON / OFF; off, the Stop hook reads no answer (Marko, 19.10.2026)
-    var alwaysOn: Bool = true       // v67 (Marko, 14.12.2026): the subtitle never fades: the last sentence stays until the next one
+    var alwaysOn: Bool = false      // v67 made it true; v68 (Marko, 14.12.2026: "When you read to the end, subtitles go by themselves. They are stuck on the screen"): false, the band lingers `linger` s and goes
     var benq: Bool = true           // v67: the subtitle on the BenQ (the external display), the whole width, at the bottom; no BenQ: the built-in screen, whole width
     var column: Double = 38.2       // v43: the text and the keys live in one centred column, this % of the screen's width (the golden minor part; Marko, 13.11.2026)
     var ypos: Double = -1           // v18: where he dragged the band, its centre as a fraction of the screen's height from
@@ -168,7 +168,7 @@ struct Swatches: View {
 }
 
 // 0 is forever: the subtitle stays until a click on its text (Marko, 3.10.2026: "for now it's forever")
-func lingerName(_ v: Double) -> String { v <= 0 ? "FOREVER" : v >= 60 ? "\(Int(v / 60)) MIN" : "\(Int(v)) S" }
+func lingerName(_ v: Double) -> String { v <= 0 ? "AT ONCE" : v >= 60 ? "\(Int(v / 60)) MIN" : "\(Int(v)) S" }
 
 struct BigKey: View {
     let text: String; let action: () -> Void
@@ -649,7 +649,7 @@ struct Settings: View {
                     }
                     Row(name: "SUBTITLE STAYS AFTER THE VOICE STOPS", value: lingerName(m.s.linger)) {
                         HStack {
-                            ForEach([2.0, 30.0, 120.0, 600.0, 0.0], id: \.self) { v in
+                            ForEach([2.0, 30.0, 120.0, 600.0], id: \.self) { v in      // v68: FOREVER gone (a band that never goes is ALWAYS ON below)
                                 Word(text: lingerName(v), on: m.s.linger == v) { m.s.linger = v }
                             }
                         }
