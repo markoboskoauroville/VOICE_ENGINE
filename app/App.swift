@@ -28,7 +28,7 @@ import AppKit
 // other window (NSWindow.level .floating), kept in UserDefaults "onTop" and applied when the window opens; TOP and ✕
 // are Accessibility buttons `top`, `close`. ON / OFF themselves are left as they were. Answer Claude (Mantra) got its
 // own first row: ON OFF · ANSWER CLAUDE · TOP ✕ (reply/main.swift).
-let VERSION = 66
+let VERSION = 67
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -45,6 +45,8 @@ struct SubtitleSettings: Codable, Equatable {
     var bandmain: Bool = true       // v7: the band on the main (big) screen; off = letters only there (Marko, 13.10.2026)
     var subtitles: Bool = true      // v10: the blob's CC, the subtitle on or off (Marko, 19.10.2026)
     var voice: Bool = true          // v13: THE VOICE ENGINE ON / OFF; off, the Stop hook reads no answer (Marko, 19.10.2026)
+    var alwaysOn: Bool = true       // v67 (Marko, 14.12.2026): the subtitle never fades: the last sentence stays until the next one
+    var benq: Bool = true           // v67: the subtitle on the BenQ (the external display), the whole width, at the bottom; no BenQ: the built-in screen, whole width
     var column: Double = 38.2       // v43: the text and the keys live in one centred column, this % of the screen's width (the golden minor part; Marko, 13.11.2026)
     var ypos: Double = -1           // v18: where he dragged the band, its centre as a fraction of the screen's height from
                                     // the bottom (0..1); -1 = `position` decides (Marko, 31.10.2026)
@@ -69,6 +71,8 @@ struct SubtitleSettings: Codable, Equatable {
         voice = (try? c.decode(Bool.self, forKey: .voice)) ?? z.voice
         ypos = (try? c.decode(Double.self, forKey: .ypos)) ?? z.ypos
         column = (try? c.decode(Double.self, forKey: .column)) ?? z.column
+        alwaysOn = (try? c.decode(Bool.self, forKey: .alwaysOn)) ?? z.alwaysOn
+        benq = (try? c.decode(Bool.self, forKey: .benq)) ?? z.benq
     }
 
     static let file = URL(fileURLWithPath: NSHomeDirectory() + "/.config/subtitle.json")
@@ -648,6 +652,18 @@ struct Settings: View {
                             ForEach([2.0, 30.0, 120.0, 600.0, 0.0], id: \.self) { v in
                                 Word(text: lingerName(v), on: m.s.linger == v) { m.s.linger = v }
                             }
+                        }
+                    }
+                    Row(name: "ALWAYS ON (THE LAST SENTENCE STAYS ON SCREEN)", value: m.s.alwaysOn ? "ON" : "OFF, IT FADES AFTER THE TIME ABOVE") {
+                        HStack {
+                            Word(text: "ON", on: m.s.alwaysOn) { m.s.alwaysOn = true }
+                            Word(text: "OFF", on: !m.s.alwaysOn) { m.s.alwaysOn = false }
+                        }
+                    }
+                    Row(name: "SCREEN: BENQ, WHOLE WIDTH", value: m.s.benq ? "BENQ (BUILT-IN IF UNPLUGGED), WHOLE WIDTH" : "OFF, THE CARD YOU DRAGGED") {
+                        HStack {
+                            Word(text: "BENQ", on: m.s.benq) { m.s.benq = true }
+                            Word(text: "OFF", on: !m.s.benq) { m.s.benq = false }
                         }
                     }
                 }

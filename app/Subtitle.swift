@@ -271,6 +271,9 @@ enum SubPos {
     }
     /// the saved screen if it is still there, else the MacBook's own screen, else the first
     static func homeScreen() -> NSScreen? {
+        if SubtitleSettings.load().benq {      // v67: the BenQ = the display that is not the built-in one; unplugged: the built-in screen
+            return NSScreen.screens.first(where: { CGDisplayIsBuiltin(displayID($0)) == 0 }) ?? NSScreen.screens.first(where: { CGDisplayIsBuiltin(displayID($0)) != 0 }) ?? NSScreen.screens.first
+        }
         let id = UInt32(UserDefaults.standard.integer(forKey: "subDisplay"))
         if id != 0, let s = NSScreen.screens.first(where: { displayID($0) == id }) { return s }
         return NSScreen.screens.first(where: { CGDisplayIsBuiltin(displayID($0)) != 0 }) ?? NSScreen.screens.first
@@ -383,11 +386,13 @@ final class ScreenSub {
             w = max(max(260, floor(vf.width * CGFloat(c.column) / 100)) + 48, ScreenSub.minW)
             h = ceil(2 * s0 * 1.22 + s0 * 0.5 + ScreenSub.KH) + ScreenSub.SH
         }
+        if c.benq { w = vf.width }                                      // v67: the whole width of the screen
         w = min(max(w, ScreenSub.minW), max(ScreenSub.minW, vf.width)); h = min(max(h, ScreenSub.minH), max(ScreenSub.minH, vf.height))
         var y = vf.minY + floor((vf.height - h) / 2)                  // Cocoa's y grows upward
         if c.position == "bottom" { y = vf.minY } else if c.position == "top" { y = vf.maxY - h }
         var x = vf.minX + floor((vf.width - w) / 2)
-        if let cen = SubPos.load() {                                   // v57: the place he dragged it to
+        if c.benq { x = vf.minX; y = vf.minY }                         // v67: whole width, at the bottom
+        else if let cen = SubPos.load() {                                   // v57: the place he dragged it to
             let r = ScreenSub.clampRect(NSRect(x: cen.x - w / 2, y: cen.y - h / 2, width: w, height: h), vf)
             x = r.minX; y = r.minY
         }
@@ -397,6 +402,7 @@ final class ScreenSub {
         let f = NSRect(x: x, y: y, width: w, height: h)
         if panel.frame != f { panel.setFrame(f, display: false) }
         laying = false
+        wide = c.benq; updateClicks()
         applyGeometry()
     }
     /// v59: the text rectangle is fixed by the card's size; `place` is gone (the text is centred in it when drawn)
@@ -411,8 +417,23 @@ final class ScreenSub {
         let vf = screen.visibleFrame, h = panel.frame.height
         panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: ScreenSub.clampY(vf.minY + f * vf.height - h / 2, h, vf)))
     }
+    // v67 (Marko, 14.12.2026): in the whole-width mode clicks pass through the band to the apps under it; only the pointer over the
+    // row of keys makes the panel catch the mouse (checked ten times a second). In the old card mode the panel stays as it was.
+    var wide = false
+    var clickTimer: Timer?
+    func updateClicks() {
+        if !wide { clickTimer?.invalidate(); clickTimer = nil; panel.ignoresMouseEvents = false; return }
+        if clickTimer == nil { clickTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.updateClicks() } }
+        let m = NSEvent.mouseLocation, f = panel.frame
+        let ks = keyViews.map { $0.frame }
+        var over = false
+        if let u = ks.dropFirst().reduce(ks.first, { $0!.union($1) }) {
+            over = NSRect(x: f.minX + u.minX, y: f.minY + (f.height - u.maxY), width: u.width, height: u.height).insetBy(dx: -4, dy: -4).contains(m)
+        }
+        panel.ignoresMouseEvents = !over
+    }
     func show() { panel.orderFrontRegardless() }
-    func close() { panel.orderOut(nil); panel.close() }
+    func close() { clickTimer?.invalidate(); clickTimer = nil; panel.orderOut(nil); panel.close() }
 }
 
 // MARK: the engine
@@ -722,7 +743,7 @@ final class SubtitleEngine {
             if lit != -1 { lit = -1; paint(-1) }
             quiet += 1
             // the voice has ended: the last sentence stays a while, so PREVIOUS can still be pressed (0: until clicked)
-            if quiet == 3 && lingerTimer == nil && conf.linger > 0 {
+            if quiet == 3 && lingerTimer == nil && conf.linger > 0 && !conf.alwaysOn {
                 lingerTimer = Timer.scheduledTimer(withTimeInterval: conf.linger, repeats: false) { [weak self] _ in
                     self?.lingerTimer = nil; self?.hide()
                 }

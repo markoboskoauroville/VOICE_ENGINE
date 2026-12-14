@@ -330,3 +330,8 @@ Status: `QUEUE_N` / `queueText()` (Subtitle.swift) is the one source, written by
 > "We need to create this simple rule for voice engine. There is voice engine app Swift app here. And put the voice engine switch on off. And then all session speaks or all sessions are quiet. Very simple. I am missing the button at the top which is very easy to understand. Voice engine on off."
 
 **Status:** saved first; building in v64 (state file ~/.mantra/voice_engine_state, gate in langsay and MANTRA_VOICE, command `voiceengine`, button at the top of the window).
+
+## 14.12.2026: subtitles on the BenQ, whole width, all the time (Marko, 14.12.2026)
+> "Yes, now you are here. Give subtitles on the BenQ, please." ... a minute later: "Actually, subtitles on the whole screen all the time, please."
+
+**Status:** saved first; built in v67 (settings ALWAYS ON and SCREEN: BENQ, WHOLE WIDTH; clicks pass through except over the keys).
