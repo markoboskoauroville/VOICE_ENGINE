@@ -5,8 +5,9 @@ import AppKit
 // copper circular arrow REPEATS the last reading. v40's replay (POST /speak with the saved clips) returns as ONE item:
 // the thin copper circle-arrow; while the repeat plays it turns to a copper stop square, a click stops it. v70's glyph
 // was cropped in the bar: the symbol is now drawn into a fixed 18x18 box with a margin, so nothing can clip it.
-// While a reading is on, ▶ ■ SUB stand too (MenuControls); the arrow leaves when a new reading starts and comes back
-// when the voice stops, as long as a last record exists. It never takes focus.
+// v72: the arrow stands ALL the time the app runs (Marko: "I can reply anytime, even after I have toilet"); while a
+// reading is on, ▶ ■ SUB stand to its left (MenuControls). Nothing read yet: the arrow stands dimmed, not pressable.
+// It never takes focus.
 // The record: MANTRA_VOICE voiced.py writes every finished reading to ~/.voice_engine/last/<id>.json (text, clips with
 // file, lang, words; newest three kept). Clips present: the very same audio plays again, free. Clips gone: the text is
 // read again through the engine — his own click, "user": true, so the global switch does not silence it.
@@ -39,22 +40,21 @@ final class ReplayArrow: NSObject {
     }
 
     // every answer of GET /speaking, through MenuControls.heard
+    // v72 (Marko, 17.12.2026: "The copper arrow should be all the time there while the engine is running ... It's just
+    // when it's speaking, give more controls. But I can reply anytime, even after I have toilet"): the arrow NEVER
+    // leaves while the app runs. While a reading is on, ▶ ■ SUB stand to its left; the arrow stays pressable.
     func tick(_ st: Speaking) {
-        if st.on || !(st.held ?? "").isEmpty {
-            if replaying { show(); return }        // the repeat plays: its stop face stands beside ▶ ■ SUB
-            remove(); return                       // a new reading is on: its own ▶ ■ SUB stand
-        }
-        if replaying && Date().timeIntervalSince(startedAt) > 2 { replaying = false }
+        if replaying && !st.on && Date().timeIntervalSince(startedAt) > 2 { replaying = false }
         if record == nil { record = newest() }
-        guard let r = record, !text(r).isEmpty else { remove(); return }
         show()
     }
 
     // v71: the glyph drawn into a fixed box with a margin — the menu bar can never crop it (v70 was clipped)
-    private func face(_ symbol: String, _ desc: String) -> NSImage? {
+    private func face(_ symbol: String, _ desc: String, dim: Bool = false) -> NSImage? {
         guard let base = NSImage(systemSymbolName: symbol, accessibilityDescription: desc) else { return nil }
         let sym = base.withSymbolConfiguration(NSImage.SymbolConfiguration(pointSize: 14, weight: .regular))
-        let tinted = sym?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [ReplayArrow.copper]))
+        let colour = dim ? ReplayArrow.copper.withAlphaComponent(0.35) : ReplayArrow.copper
+        let tinted = sym?.withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [colour]))
         let side: CGFloat = 18
         let out = NSImage(size: NSSize(width: side, height: side), flipped: false) { r in
             (tinted ?? sym ?? base).draw(in: r.insetBy(dx: 1.5, dy: 1.5))
@@ -82,11 +82,14 @@ final class ReplayArrow: NSObject {
             }
         }
         guard let b = item?.button else { return }
-        b.image = face(replaying ? "stop.fill" : "arrow.counterclockwise", replaying ? "STOP" : "REPLAY")
+        let ready = replaying || !((record?["text"] as? String) ?? "").isEmpty
+        b.image = face(replaying ? "stop.fill" : "arrow.counterclockwise", replaying ? "STOP" : "REPLAY", dim: !ready)
+        b.isEnabled = ready
         b.toolTip = replaying ? "Playing the last message again. Click: stop"
-                  : "Repeat the last message: " + String(((record?["text"] as? String) ?? "").prefix(80))
+                  : ready ? "Repeat the last message: " + String(((record?["text"] as? String) ?? "").prefix(80))
+                  : "Nothing has been read yet"
         b.setAccessibilityLabel(replaying ? "STOP" : "REPLAY")
-        b.setAccessibilityValue(replaying ? "playing" : "ready")
+        b.setAccessibilityValue(replaying ? "playing" : ready ? "ready" : "empty")
     }
 
     func remove() {
@@ -94,11 +97,13 @@ final class ReplayArrow: NSObject {
         item = nil; record = nil
     }
 
-    // ONE click: hear the last message again. A second click while it plays: stop.
+    // ONE click, ANY time (v72): hear the last message again — a reading that is on now stops first, so the repeat
+    // is heard at once, not queued behind it. A second click while the repeat plays: stop.
     @objc func pressed() {
         if replaying { post("/speak/stop"); replaying = false; show(); return }
         guard let r = record ?? newest(), !text(r).isEmpty else { return }
         record = r
+        stopNow()
         var body: [String: Any] = ["user": true, "from": "replay-arrow"]
         if available(r) {
             body["clips"] = clips(r).map { ["text": $0["text"] ?? "", "file": $0["file"] ?? "", "lang": $0["lang"] ?? "en"] }
@@ -112,6 +117,16 @@ final class ReplayArrow: NSObject {
         URLSession.shared.dataTask(with: q) { _, _, err in
             if err != nil { DispatchQueue.main.async { self.replaying = false; self.show() } }
         }.resume()
+    }
+
+    // a synchronous stop, so the repeat is not queued behind the reading that is on now (stopAndExit's pattern)
+    private func stopNow() {
+        var r = URLRequest(url: URL(string: VOICE_URL + "/speak/stop")!, timeoutInterval: 1.5)
+        r.httpMethod = "POST"; r.httpBody = Data("{\"clear\": true}".utf8)
+        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        let done = DispatchSemaphore(value: 0)
+        URLSession.shared.dataTask(with: r) { _, _, _ in done.signal() }.resume()
+        _ = done.wait(timeout: .now() + 1.5)
     }
 
     func removeAll() { remove() }

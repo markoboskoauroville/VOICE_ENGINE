@@ -101,6 +101,21 @@ enum Updater {
         NSApp.terminate(nil)
     }
 
+    /// v72 (Marko, 17.12.2026): the UPDATE button in the settings. One press: check, download, and the app restarts
+    /// itself into the new version — his press is the consent, no second question. Nothing newer: one line says so.
+    static func updateNow() {
+        guard !busy else { return }
+        busy = true
+        DispatchQueue.global(qos: .utility).async {
+            let found = findAndDownload()
+            DispatchQueue.main.async {
+                busy = false
+                if let (_, app, _) = found { install(app) }
+                else { tell("\(APP_NAME) v\(VERSION) is the newest version.") }
+            }
+        }
+    }
+
     static func tell(_ s: String) {
         let a = NSAlert(); a.messageText = APP_NAME; a.informativeText = s; a.runModal()
     }

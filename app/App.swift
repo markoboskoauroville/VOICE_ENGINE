@@ -28,7 +28,7 @@ import AppKit
 // other window (NSWindow.level .floating), kept in UserDefaults "onTop" and applied when the window opens; TOP and ✕
 // are Accessibility buttons `top`, `close`. ON / OFF themselves are left as they were. Answer Claude (Mantra) got its
 // own first row: ON OFF · ANSWER CLAUDE · TOP ✕ (reply/main.swift).
-let VERSION = 71
+let VERSION = 72
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -709,8 +709,18 @@ struct Settings: View {
             default: SwitchRow(sw: sw, header: false)   // ENGINE: the three parts of the engine
             }
             Spacer(minLength: 0)
-            HStack {
+            HStack(spacing: 12) {
                 Spacer()
+                // v72 (Marko, 17.12.2026: "an update button so it restarts itself and then gets updated. We don't
+                // need to do this work"): one press checks, downloads and the app restarts itself into the new version
+                Button(action: { Updater.updateNow() }) {
+                    Text("UPDATE").font(.system(size: 11, weight: .bold, design: .monospaced))
+                        .foregroundColor(nscolour("#e8a07a") ?? .orange)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("update")
+                .accessibilityLabel("UPDATE")
+                .help("Check for a new version; the app restarts itself into it")
                 Text("v\(VERSION)").font(.system(size: 11, design: .monospaced)).foregroundColor(GREY)
             }
         }

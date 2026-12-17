@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""v71 (17.12.2026): the copper REPLAY arrow test. One short reading through the engine; while it plays the arrow must
-NOT stand; after /speaking says the voice ended, ONE menu-bar item of Voice Engine (Mantra) must stand, its AX
-identifier `replay-last`. AXPress on it REPEATS the last reading (/speaking on again, same words); a second press stops
-it; the arrow stays afterwards. No Answer Claude box may open. Plays a few words on the speakers.
+"""v72 (17.12.2026): the copper REPLAY arrow test. The arrow (AX `replay-last`) stands ALL the time the app runs —
+also while a reading plays (v72, Marko: "all the time there while the engine is running"). One short reading through
+the engine; the arrow stands during it and after it. AXPress on it REPEATS the last reading (/speaking on again); a
+second press stops it; the arrow stays afterwards. No Answer Claude box may open. Plays a few words on the speakers.
 Run on Marko's screen through the guard: guard run --estimate 60 --spotlight "Voice Engine" -- python3 tests/test_replay_arrow.py"""
 import json, subprocess, time, urllib.request
 import Quartz
@@ -82,16 +82,16 @@ def wait_speech(on, timeout):
 
 
 def main():
-    # 1. a short reading; while it plays the arrow must not stand (a poll of grace for the previous one to leave)
+    # 1. a short reading; the arrow stands DURING it too (v72), and after it
     r = urllib.request.Request(API + '/speak', data=json.dumps(
         {'text': TEXT, 'from': 'test_replay_arrow', 'user': True}).encode(),
         headers={'Content-Type': 'application/json'})
     urllib.request.urlopen(r, timeout=10)
     assert wait_speech(True, 15), 'the reading never started'
     time.sleep(2.5)
-    assert arrow_element() is None, 'the REPLAY arrow stands while the voice is reading'
+    assert arrow_element() is not None, 'the REPLAY arrow left while the voice is reading (v72: it stays always)'
     assert wait_speech(False, 40), 'the reading never ended'
-    print('reading played; no arrow while it spoke')
+    print('reading played; the arrow stood during it')
     # 2. after the end: the arrow stands within 8 s
     end, el = time.time(), None
     while time.time() - end < 8:
