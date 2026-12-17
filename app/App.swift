@@ -585,7 +585,7 @@ struct Settings: View {
             Spacer()
             Button(action: { Updater.updateNow() }) {
                 Text("UPDATE").font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(nscolour("#e8a07a") ?? .orange)
+                    .foregroundColor(colour("#e8a07a"))
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("update")
