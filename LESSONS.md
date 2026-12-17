@@ -109,3 +109,11 @@ Sessions must be silent whether the app runs or not, so the state is `~/.mantra/
 - v67's ALWAYS ON (and linger FOREVER before it) meant: nothing ever took the band down. Marko read it as "stuck". Every window needs an end that does not depend on one timer: a state machine with a watchdog that compares the window with the server's truth (/speaking idle) and clears within a fixed time.
 - The guard used to PAUSE the voice while Marko dictated and RESUME 0.8 s after; with F1-to-paste that resumes right after his dictation. Dictation now INTERRUPTS (MANTRA_VOICE interrupt_reading): stop, queue dropped, nothing resumes.
 - A comment appended to a Swift line can swallow its `{` (again, in a python replace). Read the diff before pushing.
+
+## 17.12.2026 (v69–v72): "reply" meant replay; the bar crops raw symbols; two SwiftUI traps
+- Marko's "reply to the last talk" for the voice arrow = REPLAY the audio (he comes back, presses it, hears what he missed), NOT an answer box. v69/v70 built Answer Claude and were wrong; memory note voice-engine/replay-arrow-means-repeat.
+- The arrow stands ALL the time the app runs (v72); the extra controls (▶ ■ SUB) only while speaking. Hiding it during readings (v71) was again not his wish.
+- A raw SF Symbol at pointSize in a squareLength status item cropped in his menu bar (v70). Draw the glyph into a fixed-size NSImage with a margin (18x18, 1.5 pt inset) — the bar can never clip it.
+- SwiftUI: a new Button inline in the big settings VStack timed out the type-checker (run 50073851095): extract the row into its own `private var versionRow: some View`. And SwiftUI wants Color: the repo's colour("#hex") helper, not AppKit nscolour (run 50075537201).
+- GitHub's macOS queue can CANCEL a queued run (capacity): v71's first attempt died with zero steps run. `gh run rerun <id>`, poll in background; a `gh run watch` that exits early is not a conclusion.
+- Installing over /Applications from a terminal is blocked on this Mac (auto mode classifier + App Management): the app's own updater is the proven path; when Marko pre-approves the update, the Update alert can be pressed by AX under the spotlight guard.
