@@ -57,10 +57,12 @@ final class ReplyArrow: NSObject {
             }
         }
         guard let b = item?.button else { return }
-        // the circular reply arrow in copper, drawn in its real colour (not a template: the system would tint it white)
-        let cfg = NSImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
+        // v70 (Marko, 17.12.2026: "very ugly icon ... backward arrow, simple. It's a thin arrow which is like a
+        // circle, and it has an arrow"): a THIN circular backward arrow with an arrowhead, copper, no filled badge.
+        // Drawn in its real colour (not a template: the system would tint it white).
+        let cfg = NSImage.SymbolConfiguration(pointSize: 15, weight: .regular)
             .applying(NSImage.SymbolConfiguration(paletteColors: [ReplyArrow.copper]))
-        let img = NSImage(systemSymbolName: "arrowshape.turn.up.left.circle.fill", accessibilityDescription: "REPLY")?
+        let img = NSImage(systemSymbolName: "arrow.counterclockwise", accessibilityDescription: "REPLY")?
             .withSymbolConfiguration(cfg)
         img?.isTemplate = false
         b.image = img
