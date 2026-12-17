@@ -577,6 +577,24 @@ struct Settings: View {
             .preferredColorScheme(.dark)
     }
     // v49 (14.11.2026, Marko: "change this user interface into tabs because there are too many things on the screen"): the
+    // v72 (Marko, 17.12.2026: "an update button so it restarts itself and then gets updated. We don't need to do
+    // this work"): one press checks, downloads and the app restarts itself into the new version. Its own subview:
+    // inline in the big VStack the Swift type-checker timed out (run 50073851095).
+    private var versionRow: some View {
+        HStack(spacing: 12) {
+            Spacer()
+            Button(action: { Updater.updateNow() }) {
+                Text("UPDATE").font(.system(size: 11, weight: .bold, design: .monospaced))
+                    .foregroundColor(nscolour("#e8a07a") ?? .orange)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("update")
+            .accessibilityLabel("UPDATE")
+            .help("Check for a new version; the app restarts itself into it")
+            Text("v\(VERSION)").font(.system(size: 11, design: .monospaced)).foregroundColor(GREY)
+        }
+    }
+
     // first row stays; under it one tab at a time, the last one remembered (UserDefaults "tab"). Tabs are AX buttons tab-<name>.
     var content: some View {
         VStack(alignment: .leading, spacing: 18) {
@@ -709,20 +727,7 @@ struct Settings: View {
             default: SwitchRow(sw: sw, header: false)   // ENGINE: the three parts of the engine
             }
             Spacer(minLength: 0)
-            HStack(spacing: 12) {
-                Spacer()
-                // v72 (Marko, 17.12.2026: "an update button so it restarts itself and then gets updated. We don't
-                // need to do this work"): one press checks, downloads and the app restarts itself into the new version
-                Button(action: { Updater.updateNow() }) {
-                    Text("UPDATE").font(.system(size: 11, weight: .bold, design: .monospaced))
-                        .foregroundColor(nscolour("#e8a07a") ?? .orange)
-                }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("update")
-                .accessibilityLabel("UPDATE")
-                .help("Check for a new version; the app restarts itself into it")
-                Text("v\(VERSION)").font(.system(size: 11, design: .monospaced)).foregroundColor(GREY)
-            }
+            versionRow
         }
         .padding(24)
         .frame(minWidth: 560, maxWidth: .infinity)
