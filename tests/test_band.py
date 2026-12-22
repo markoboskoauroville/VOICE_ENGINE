@@ -6,11 +6,14 @@ Run: python3 tests/test_band.py [--shots DIR]
 v73 (22.12.2026, Marko: "If I click anywhere outside the buttons, it should be closed immediately"): --clicks makes real
 clicks through Macro Recorder. Empty places on the band: the band is gone within 100 ms of the mouse going down and stays
 gone while the voice reads on; no Answer Claude opens. Every button: it does its work and the band stays (HIDE and STOP
-take it away: that is their work; STOP quits the app, so it is last and the app is opened again). A window of the test
+take it away: that is their work; STOP quits the app, so it is last and the app is opened again) with --keys, a second run:
+the guard holds 90 s at most. A window of the test
 lies under the band, so a click that falls through never touches anything of Marko's.
-Run: guard run --estimate 150 --spotlight "Voice Engine" -- python3 tests/test_band.py --clicks [--shots DIR]"""
-import json, os, subprocess, sys, threading, time, urllib.request
+Run (each): guard run --estimate 70 --spotlight "Voice Engine" -- python3 tests/test_band.py --clicks|--keys [--shots DIR]"""
+import functools, json, os, subprocess, sys, threading, time, urllib.request
 import Quartz
+
+print = functools.partial(print, flush=True)      # a stopped run still shows how far it came
 
 API = 'http://127.0.0.1:8837'
 
@@ -35,7 +38,7 @@ LONG = ' '.join('This is sentence number %s of the test of the subtitle band, an
                 for w in 'one two three four five six seven eight nine ten eleven twelve'.split())
 KEYS = {'PREVIOUS': 24, 'PAUSE': 72, 'NEXT': 120, 'SKIP': 168, 'SLOWER': 216, 'SPEED': 270, 'FASTER': 324,
         'HIDE': 372, 'STOP': 420, 'COUNT': 464}        # the middle of each key in the 484 pt row (Subtitle.swift, `right`)
-ROW_W, ROW_MID = 484, 32                               # the row's width; its middle above the band's lower edge
+ROW_W, ROW_MID = 484, 49      # the row's width; a height inside the keys (8 to 56 pt up) but above the guard's own 42 pt bar
 SHIELD = []
 
 
@@ -117,12 +120,28 @@ def click(x, y):
 
 def reading(text=LONG):
     post('/speak/stop', {'clear': True})
-    wait(lambda: not get('/speaking')['on'], 5, 'the voice did not stop'); pump(2.5)      # the app must hear the silence
+    wait(lambda: not get('/speaking')['on'], 5, 'the voice did not stop'); pump(1.4)      # the app must hear the silence (it asks once a second)
     post('/speak', {'text': text, 'from': 'test_band', 'user': True})
-    wait(lambda: get('/speaking')['pos'] >= 0 and bounds(), 40, 'the band never appeared')
+    wait(lambda: get('/speaking')['pos'] >= 0 and bounds(), 90, 'the band never appeared')      # a cold engine makes all sentences first
     pump(0.3)
     b = bounds(); shield(b)
     return b
+
+
+def above(x, y):
+    """the windows that lie over the band at this point (the guard's bar covers the lowest 42 pt of the screen)"""
+    ids, out = band_windows(), []
+    for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0):       # front to back
+        if w['kCGWindowNumber'] in ids:
+            break
+        b = w['kCGWindowBounds']
+        if b['X'] <= x < b['X'] + b['Width'] and b['Y'] <= y < b['Y'] + b['Height']:
+            out.append('%s layer %s %dx%d' % (w.get('kCGWindowOwnerName'), w.get('kCGWindowLayer'), b['Width'], b['Height']))
+    return out
+
+
+def app_runs():
+    return subprocess.run(['pgrep', '-x', 'VoiceEngine'], capture_output=True).returncode == 0
 
 
 def answer_open():
@@ -138,24 +157,30 @@ def shot(d, name):
         subprocess.run(['screencapture', '-x', '-o', '-l', str(band_windows()[0]), os.path.join(d, name)])
 
 
-def clicks(shots):
+def clicks(shots, spots_on, keys_on):
     had_answer, speed0 = answer_open(), get('/speaking')['speed']
     spots = {'the sentence': lambda b: (b[0] + b[2] // 2, b[1] + b[3] // 2), 'the left edge': lambda b: (b[0] + 4, b[1] + b[3] // 2),
-             'the name at the top': lambda b: (b[0] + b[2] // 2, b[1] + 30), 'beside the keys': lambda b: (b[0] + b[2] - 200, b[1] + b[3] - ROW_MID),
+             'the name at the top': lambda b: (b[0] + b[2] // 2, b[1] + 30), 'left of the keys': lambda b: (b[0] + (b[2] - ROW_W) // 2 - 40, b[1] + b[3] - ROW_MID),
+             'right of the keys': lambda b: (b[0] + (b[2] + ROW_W) // 2 + 40, b[1] + b[3] - ROW_MID),
+             'the lower right corner': lambda b: (b[0] + b[2] - 200, b[1] + b[3] - ROW_MID),
              'the (N) count': lambda b: key(b, 'COUNT')}
     try:
-        for name, at in spots.items():
+        for name, at in (spots.items() if spots_on else ()):
             b = reading()
             shot(shots, 'before.png')
+            over = above(*at(b))
             down, gone = click(*at(b))
-            assert gone, 'click on %s: the band is STILL there after 1.5 s' % name
+            assert gone, 'click on %s: the band is STILL there after 1.5 s; over it: %s' % (name, over)
             ms = (gone - down) * 1000
             assert ms <= 100, 'click on %s: the band went only after %.0f ms' % (name, ms)
-            pump(2.5)
+            pump(1.6)      # longer than the app's one-second poll
             assert get('/speaking')['on'], 'click on %s: the reading ended too' % name
             assert not band_windows(), 'click on %s: the band came back during the same reading' % name
             assert had_answer or not answer_open(), 'click on %s opened Answer Claude' % name
             print('PASS: click on %s: band gone in %.0f ms, stays gone, the voice reads on' % (name, ms))
+
+        if not keys_on:
+            print('PASS: all places'); return
 
         def press(name, works, what):
             down, gone = click(*key(b, name))
@@ -184,23 +209,37 @@ def clicks(shots):
         print('PASS: HIDE hides, the voice reads on')
         b = reading()
         click(*key(b, 'STOP'))
-        wait(lambda: not get('/speaking')['on'] and not band_windows(), 4, 'STOP did not stop')
+        wait(lambda: not app_runs() and not band_windows(), 6, 'STOP did not end the app')
         print('PASS: STOP ends the reading and the app')
-        print('PASS: all clicks')
+        print('PASS: all buttons')
     finally:
         for w in SHIELD:
             w.orderOut_(None)
-        post('/speak/stop', {'clear': True})
+        try:
+            post('/speak/stop', {'clear': True})
+        except OSError:
+            pass                                     # STOP ended the app, and the app takes the voice server with it
+        t = time.time()
+        while not app_runs() or not healthy():       # leave his voice as it was: running, at his speed
+            if time.time() - t > 30:
+                sys.exit('FAIL: the voice did not come back; run voicectl start')
+            if not app_runs():
+                subprocess.run(['voicectl', 'start'], capture_output=True, timeout=30)
+            time.sleep(0.5)
         post('/speak/rate', {'rate': speed0})
-        pump(3)
-        if subprocess.run(['pgrep', '-x', 'VoiceEngine'], capture_output=True).returncode:
-            subprocess.run(['open', '-g', '-a', 'Voice Engine (Mantra)', '--args', '--login'])
+
+
+def healthy():
+    try:
+        return get('/health')['ok']
+    except OSError:
+        return False
 
 
 def main():
     shots = sys.argv[sys.argv.index('--shots') + 1] if '--shots' in sys.argv else None
-    if '--clicks' in sys.argv:
-        return clicks(shots)
+    if '--clicks' in sys.argv or '--keys' in sys.argv:
+        return clicks(shots, '--clicks' in sys.argv, '--keys' in sys.argv)
     linger = json.load(open(os.path.expanduser('~/.config/subtitle.json'))).get('linger', 2)
     r = urllib.request.Request(API + '/speak', data=json.dumps({'text': 'Test. The subtitle goes away by itself.',
                                'from': 'test_band', 'user': True}).encode(), headers={'Content-Type': 'application/json'})

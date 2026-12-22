@@ -117,3 +117,8 @@ Sessions must be silent whether the app runs or not, so the state is `~/.mantra/
 - SwiftUI: a new Button inline in the big settings VStack timed out the type-checker (run 50073851095): extract the row into its own `private var versionRow: some View`. And SwiftUI wants Color: the repo's colour("#hex") helper, not AppKit nscolour (run 50075537201).
 - GitHub's macOS queue can CANCEL a queued run (capacity): v71's first attempt died with zero steps run. `gh run rerun <id>`, poll in background; a `gh run watch` that exits early is not a conclusion.
 - Installing over /Applications from a terminal is blocked on this Mac (auto mode classifier + App Management): the app's own updater is the proven path; when Marko pre-approves the update, the Update alert can be pressed by AX under the spotlight guard.
+
+## 22.12.2026 (v73): a click on the band closes it
+- Marko's "it does not close when I click" was v67's click-through: the panel ignored the mouse everywhere but over the keys, so no code in mouseUp could ever run. Look at `ignoresMouseEvents` before looking at the click handler.
+- A real-click test under the guard: the guard's own bar (layer 1000) covers the lowest 42 pt of the screen, so click the keys above it; one hold is 90 s at most, so split the test; Macro's click is shorter than any sampling of the button state, use CGEventSourceCounterForEventType.
+- STOP on the band quits the app AND the voice server (App.swift): a test that presses it must bring both back with `voicectl start`. A cold server makes all the sentences before it speaks (about 40 s for twelve).

@@ -1,6 +1,7 @@
 ---
 name: voice-engine
-description: Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE, server MANTRA_VOICE :8837). Use for ANY Voice Engine / copper replay arrow / repeat last message / UPDATE button / subtitle band / voice menu-bar task.
+description: "Voice Engine (Mantra) menu-bar app and MANTRA_VOICE server :8837"
+triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE, server MANTRA_VOICE :8837). Use for ANY Voice Engine / copper replay arrow / repeat last message / UPDATE button / subtitle band / voice menu-bar task."
 ---
 
 # Voice Engine (Mantra)
@@ -21,7 +22,8 @@ description: Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGIN
   is on, ▶ ■ SUB stand to its left (MenuControls). It never takes focus.
 - **Marko's "reply to the last talk" = REPLAY the audio**, never an answer box (v69/v70 built Answer Claude and
   were wrong; he: "I'm not at my room, you say something, I didn't hear you, I come and press this arrow").
-  Answer Claude (Mantra) opens only from a subtitle click.
+  Nothing on the subtitle opens Answer Claude any more (v73).
+- **A click on the subtitle band outside its buttons closes it at once** (v73, his words 22.12.2026); the voice reads on.
 - **Menu-bar glyphs**: draw the symbol into a fixed 18x18 NSImage with ~1.5 pt margin; a raw SF Symbol at
   pointSize in a squareLength item cropped in his bar (v70).
 - **SwiftUI traps**: a new Button inline in the big settings VStack times out the type-checker — extract the row
@@ -30,7 +32,7 @@ description: Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGIN
   background; a `gh run watch` that exits early is not a conclusion.
 - Tests, always under `guard run --estimate N --spotlight "Voice Engine" --`: `tests/test_replay_arrow.py`
   (arrow during reading too, repeat, stop, stays), `tests/test_update_button.py` (button → newest-version alert),
-  `tests/test_band.py` (subtitle band). AX ids: `replay-last`, `update`, `sub`, `voice-engine-switch`.
+  `tests/test_band.py` (subtitle band; `--clicks` places, `--keys` buttons, each its own guard run). AX ids: `replay-last`, `update`, `sub`, `voice-engine-switch`.
 
 ## Mistakes already made
 - v69/v70: read "reply" as answer and opened Answer Claude; v70's raw symbol cropped; v71 hid the arrow during
