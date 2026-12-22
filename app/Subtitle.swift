@@ -7,7 +7,7 @@
 // (the letters smaller or larger, live, kept in ~/.config/subtitle.json); at its right end PREVIOUS NEXT REPLAY CLOSE.
 // The word being said turns from the sentence's colour to the word's colour, timed by the server's word timings
 // (GET /speaking: pos, words) on MA Reader's clock. When the voice ends the last sentence stays for `linger` seconds
-// (0: until clicked). A click on the text opens the answer box (Answer Claude (Mantra).app). `bandmain` false: no band
+// (0: at once). v73: a click anywhere on the band that is not on a button closes it at once. `bandmain` false: no band
 // on the main screen, letters only (13.10.2026).
 //
 // How it knows a reading started: voice.lua was told by voiced.py (`hs -c VOICEBUBBLE.show()`); this engine asks
@@ -97,11 +97,13 @@ final class KeyLabel: NSView {
     override func accessibilityPerformPress() -> Bool { action(); return true }
     required init?(coder: NSCoder) { fatalError() }
     override func acceptsFirstMouse(for e: NSEvent?) -> Bool { true }
+    // v73: the (N) count is a number, not a button: a click on it is a click on the band
+    override func hitTest(_ p: NSPoint) -> NSView? { text == "COUNT" ? nil : super.hitTest(p) }
     // v44: a drag that starts on a key moves the band (vertically only) and never presses the key
     private var downP = NSPoint.zero, dragged = false
     override func mouseDown(with e: NSEvent) {
         downP = NSEvent.mouseLocation; dragged = false
-        (superview as? BandView)?.mouseDown(with: e)
+        (superview as? BandView)?.pressBegan(with: e)
     }
     override func mouseDragged(with e: NSEvent) {
         let m = NSEvent.mouseLocation; if abs(m.y - downP.y) > 3 || abs(m.x - downP.x) > 3 { dragged = true }
@@ -156,8 +158,8 @@ final class BandView: NSView {
     var onClick: () -> Void = {}
     // v18 (Marko, 31.10.2026: "I clicked on the subtitle itself and it disappeared ... add a feature that I can click on the
     // subtitle and pull it vertically only on the screen, wherever I want to, with my mouse while it's reading"): a drag
-    // moves the band up or down only (every screen follows, the place is kept in subtitle.json `ypos`); a click never
-    // hides it; a double-click opens the answer box, as a single click did before.
+    // moves the band up or down only (every screen follows, the place is kept in subtitle.json `ypos`); (until v72 a
+    // click never hid it and a double-click opened the answer box; v73 below is his newer word).
     // v57 (Marko, 15.11.2026: "I can move the blob ... only up and down. Please free it completely ... then I can move it where I want
     // and then you remember the last position"): a drag anywhere on the card moves the window in every direction, onto any screen.
     var onDrag: (NSPoint) -> Void = { _ in }            // the window's new origin, in screen points
@@ -196,7 +198,16 @@ final class BandView: NSView {
         switch z { case .b, .bl, .br: y0 = min(f.maxY - mn.height, max(f.maxY - mx.height, f.minY + dy)); default: break }
         return NSRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
     }
+    // v73 (Marko, 22.12.2026: "If I click anywhere outside the buttons, it should be closed immediately"): a click on the band
+    // that is not on a button closes it. The whole-width band has a fixed place, so it goes as the mouse goes down; the card
+    // can be dragged and resized, so it goes when the mouse comes up without having moved. A press on a key never gets here.
+    var closeOnDown = false
     override func mouseDown(with e: NSEvent) {
+        if closeOnDown { onClick(); return }
+        pressBegan(with: e)
+    }
+    /// the start of a drag or a resize, from the band itself or from a key
+    func pressBegan(with e: NSEvent) {
         onDragEnd()          // v45: a drag whose release was lost is saved now
         rz = zone(at: convert(e.locationInWindow, from: nil))
         if rz != .none, let w = window { rzStart = w.frame; rzMouse = NSEvent.mouseLocation; grab = nil; return }
@@ -214,10 +225,15 @@ final class BandView: NSView {
         if moved { onDrag(NSPoint(x: startOrigin.x + dx, y: startOrigin.y + dy)) }
     }
     override func mouseUp(with e: NSEvent) {
-        if rz != .none { rz = .none; onDragEnd(); return }
+        if rz != .none {
+            let still = window?.frame == rzStart
+            rz = .none
+            if still { onClick() } else { onDragEnd() }
+            return
+        }
+        guard grab != nil else { return }      // the release of a press that did not begin here
         let wasDrag = moved; grab = nil; moved = false
-        if wasDrag { onDragEnd(); return }
-        if e.clickCount == 2 { onClick() }
+        if wasDrag { onDragEnd() } else { onClick() }
     }
     // v51: the window of Voice to Text (Mantra): a dark rounded card, a hairline, a small status display at the top that says
     // where the speech comes from, a hairline above the black icons. The sentence is drawn without a shadow.
@@ -300,6 +316,7 @@ final class ScreenSub {
         panel.isOpaque = false; panel.backgroundColor = .clear; panel.hasShadow = false   // v54: a 20 % card casts no shadow
         panel.hidesOnDeactivate = false; panel.becomesKeyOnlyIfNeeded = true
         panel.contentView = band
+        panel.ignoresMouseEvents = false          // v73: the whole band takes the click, its see-through places too
         // v58: a resize by the edges or corners (or from outside, by AX) re-lays the card: the font follows, the keys stay put
         NotificationCenter.default.addObserver(forName: NSWindow.didResizeNotification, object: panel, queue: .main) { [weak self, weak engine] _ in
             guard let self = self, !self.laying else { return }
@@ -309,7 +326,7 @@ final class ScreenSub {
             subLog("geometry w=\(Int(f.width)) h=\(Int(f.height)) font=\(Int(self.size)) text=\(self.band.textRect) ctrlTop=\(self.band.ctrlTop) srcBottom=\(self.band.srcRect.maxY)")
             SubSize.save(f.size); SubPos.save(NSPoint(x: f.midX, y: f.midY), self.screen)
         }
-        band.onClick = { [weak engine] in engine?.answer() }
+        band.onClick = { [weak engine] in engine?.hideByClick("a click on the band") }
         band.onDrag = { [weak engine, weak self] o in if let s = self { engine?.dragTo(o, on: s) } }
         band.onDragEnd = { [weak engine] in engine?.dragDone() }
         // v29 (Marko, 4.11.2026: "Hide hides the subtitle, so I don't need to reach for the menu bar. Stop stops the talking
@@ -409,7 +426,7 @@ final class ScreenSub {
         let f = NSRect(x: x, y: y, width: w, height: h)
         if panel.frame != f { panel.setFrame(f, display: false) }
         laying = false
-        wide = c.benq; updateClicks()
+        band.closeOnDown = c.benq
         applyGeometry()
     }
     /// v59: the text rectangle is fixed by the card's size; `place` is gone (the text is centred in it when drawn)
@@ -424,23 +441,8 @@ final class ScreenSub {
         let vf = screen.visibleFrame, h = panel.frame.height
         panel.setFrameOrigin(NSPoint(x: panel.frame.minX, y: ScreenSub.clampY(vf.minY + f * vf.height - h / 2, h, vf)))
     }
-    // v67 (Marko, 14.12.2026): in the whole-width mode clicks pass through the band to the apps under it; only the pointer over the
-    // row of keys makes the panel catch the mouse (checked ten times a second). In the old card mode the panel stays as it was.
-    var wide = false
-    var clickTimer: Timer?
-    func updateClicks() {
-        if !wide { clickTimer?.invalidate(); clickTimer = nil; panel.ignoresMouseEvents = false; return }
-        if clickTimer == nil { clickTimer = Timer.scheduledTimer(withTimeInterval: 0.1, repeats: true) { [weak self] _ in self?.updateClicks() } }
-        let m = NSEvent.mouseLocation, f = panel.frame
-        let ks = keyViews.map { $0.frame }
-        var over = false
-        if let u = ks.dropFirst().reduce(ks.first, { $0!.union($1) }) {
-            over = NSRect(x: f.minX + u.minX, y: f.minY + (f.height - u.maxY), width: u.width, height: u.height).insetBy(dx: -4, dy: -4).contains(m)
-        }
-        panel.ignoresMouseEvents = !over
-    }
     func show() { panel.orderFrontRegardless() }
-    func close() { clickTimer?.invalidate(); clickTimer = nil; panel.orderOut(nil); panel.close() }
+    func close() { panel.orderOut(nil); panel.close() }
 }
 
 // MARK: the engine
@@ -651,7 +653,7 @@ final class SubtitleEngine {
     }
 
     /// v43: HIDE (the button): the subtitle goes and stays gone until the reading ends; the voice reads on
-    func hideByClick() { dismissed = true; hide() }
+    func hideByClick(_ why: String = "hide") { dismissed = true; hide(why) }
     func hide(_ why: String = "hide") {
         tick?.invalidate(); tick = nil
         lingerTimer?.invalidate(); lingerTimer = nil
@@ -706,15 +708,6 @@ final class SubtitleEngine {
         setBand(subs.isEmpty ? .hidden : .live, "a reading is on")
         if tick == nil { tick = Timer.scheduledTimer(withTimeInterval: 1.0 / 30, repeats: true) { [weak self] _ in self?.frame() } }
     }
-    // A CLICK ANSWERS (3.10.2026): the box opens (one at a time) and the band steps aside while he types
-    func answer() {
-        if NSRunningApplication.runningApplications(withBundleIdentifier: "community.auroville.answerclaude").isEmpty {
-            let cfg = NSWorkspace.OpenConfiguration(); cfg.createsNewApplicationInstance = true; cfg.arguments = ["--said", text]
-            NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/Applications/Answer Claude (Mantra).app"), configuration: cfg)
-        }
-        // v18: the subtitle stays (Marko, 31.10.2026: "I clicked on the subtitle itself and it disappeared")
-    }
-
     // v57: free dragging of the one window. The centre is saved while dragging (at most every 0.1 s) and at the release, with the
     // screen it lies on; the window is then put fully on that screen.
     var lastDragSave = 0.0

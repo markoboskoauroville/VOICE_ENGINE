@@ -28,7 +28,7 @@ import AppKit
 // other window (NSWindow.level .floating), kept in UserDefaults "onTop" and applied when the window opens; TOP and ✕
 // are Accessibility buttons `top`, `close`. ON / OFF themselves are left as they were. Answer Claude (Mantra) got its
 // own first row: ON OFF · ANSWER CLAUDE · TOP ✕ (reply/main.swift).
-let VERSION = 72
+let VERSION = 73
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -814,7 +814,7 @@ struct Reply: View {
 
 // v8: an AppKit life, so the engine runs with no window open. The settings window is made at launch and at every
 // reopen (the star's click, the Dock, Finder); closing it leaves the subtitle working; quitting the app ends it.
-// --reply keeps the old answer box of v4 (Answer Claude (Mantra).app is the one the subtitle opens).
+// --reply keeps the old answer box of v4 (v73: the subtitle no longer opens Answer Claude (Mantra).app).
 final class Delegate: NSObject, NSApplicationDelegate {
     let replying = CommandLine.arguments.contains("--reply")
     let said: String = {
