@@ -28,7 +28,9 @@ import AppKit
 // other window (NSWindow.level .floating), kept in UserDefaults "onTop" and applied when the window opens; TOP and ✕
 // are Accessibility buttons `top`, `close`. ON / OFF themselves are left as they were. Answer Claude (Mantra) got its
 // own first row: ON OFF · ANSWER CLAUDE · TOP ✕ (reply/main.swift).
-let VERSION = 73
+// v74 (23.12.2026, VE1): the app ending (a quit event, STOP on the band, an update, its own relaunch) never stops the
+// voice server; only the OFF switch (Switch.stop), `--off` and `voicectl stop` do. Test: tests/test_quit_keeps_server.py
+let VERSION = 74
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -829,7 +831,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         SubtitleEngine.shared.start()
         // `--test-subtitle "text"`: the subtitle shows that text for 8 s (a check without a reading)
         let a = CommandLine.arguments
-        if let i = a.firstIndex(of: "--test-subtitle") { Owner.shared.testing = true; SubtitleEngine.shared.test(i + 1 < a.count ? a[i + 1] : "Marko, this is a test of the subtitle.", 8); return }
+        if let i = a.firstIndex(of: "--test-subtitle") { SubtitleEngine.shared.test(i + 1 < a.count ? a[i + 1] : "Marko, this is a test of the subtitle.", 8); return }
         Updater.checkAtStart()                  // v50: asks to update at start (MANTRA_MANIFEST kits/mac-updater)
         Owner.shared.begin()                    // v31: this app IS the engine: the voice comes and goes with it
         OtherSound.shared.start()               // v65: the other sound goes down while she speaks (Duck.swift)
@@ -842,7 +844,6 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func applicationWillTerminate(_ n: Notification) {
         guard !replying else { return }
         MenuControls.shared.removeAll()
-        if !Owner.shared.testing { Switch.stopNow() }   // v31: quitting the app quits the voice
     }
     func openSettings() {
         if model == nil { model = Model() }
@@ -863,11 +864,10 @@ final class Delegate: NSObject, NSApplicationDelegate {
 // v31 ONE APP (Marko, 4.11.2026: "Now you close the engine, and the sub icon is remaining ... the whole engine which
 // generates subtitles and reads everything, should be under one app ... background app, same as my API for Star Menu").
 // The app owns the voice server (launchd com.mantra.voiced, Python: the voice models live there): it starts it when the
-// app starts, stops it when the app quits, and when the server is stopped from outside (voicectl stop, the ON/OFF
+// app starts (v74: it no longer stops it when the app quits), and when the server is stopped from outside (voicectl stop, the ON/OFF
 // switch, a crash) the app quits too, so no icon is ever left without a voice behind it. voicectl start opens the app.
 final class Owner {
     static let shared = Owner()
-    var testing = false
     private var seenUp = false, down = 0
     private let q = DispatchQueue(label: "owner")
     func begin() {
