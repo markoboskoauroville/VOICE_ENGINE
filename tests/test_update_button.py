@@ -42,7 +42,7 @@ def find(pred, timeout):
 
 
 def main():
-    subprocess.run(['open', '-a', 'Voice Engine (Mantra)'])   # reopen -> the settings window
+    subprocess.run(['open', '/Applications/Voice Engine (Mantra).app'])   # reopen -> the settings window
     btn = find(lambda e: ax_attr(e, kAXIdentifierAttribute) == 'update', 10)
     assert btn is not None, 'the UPDATE button (AX update) never appeared in the settings'
     print('UPDATE button found')
