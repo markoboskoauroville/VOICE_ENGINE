@@ -122,3 +122,7 @@ Sessions must be silent whether the app runs or not, so the state is `~/.mantra/
 - Marko's "it does not close when I click" was v67's click-through: the panel ignored the mouse everywhere but over the keys, so no code in mouseUp could ever run. Look at `ignoresMouseEvents` before looking at the click handler.
 - A real-click test under the guard: the guard's own bar (layer 1000) covers the lowest 42 pt of the screen, so click the keys above it; one hold is 90 s at most, so split the test; Macro's click is shorter than any sampling of the button state, use CGEventSourceCounterForEventType.
 - STOP on the band quits the app AND the voice server (App.swift): a test that presses it must bring both back with `voicectl start`. A cold server makes all the sentences before it speaks (about 40 s for twelve).
+
+## 23.12.2026 (v74): "it dies when the Star restarts" was mostly the STOP button
+- Seven server deaths, three triggers: the old Star's Quit everything (1), STOP on the band (5: POST /speak/stop in voiced.log in the same second), the stale-panel relaunch (1). All met in applicationWillTerminate -> Switch.stopNow. Time beside another event is not its cause: read `log show --info` for process VoiceEngine (aevt,quit received, or a bare terminate:) and voiced.log.
+- From v74 STOP on the band quits the app but leaves the server up (before: both).
