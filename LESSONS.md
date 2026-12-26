@@ -1,5 +1,10 @@
 # LESSONS
 
+**26.12.2026, v75.** His word on the band click changed while the work ran (stop and stay, then vanish and stop): read the
+mailbox before editing. A click test that must prove the reading ended needs a reading that is surely still on at the
+click (4 sentences) and a second one queued, and listens to /speaking in a thread from the click on. Wait for silence
+(`/speaking` on false) before each guarded test, or the test cuts off a message meant for him.
+
 0. **Ducking (30.11.2026).** Lowering the Mac's volume (Voice to Text's way) would lower the voice too; the per-app way is a
    process tap without the voice, replayed quieter. But: duck only while the voice really sounds (a reading held by MicGuard
    kept everything down 18 s with nothing spoken, Marko: "Everything is ducked"); apps under SoundSource (ARK) are not seen
