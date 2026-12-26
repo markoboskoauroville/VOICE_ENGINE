@@ -7,7 +7,8 @@
 // (the letters smaller or larger, live, kept in ~/.config/subtitle.json); at its right end PREVIOUS NEXT REPLAY CLOSE.
 // The word being said turns from the sentence's colour to the word's colour, timed by the server's word timings
 // (GET /speaking: pos, words) on MA Reader's clock. When the voice ends the last sentence stays for `linger` seconds
-// (0: at once). v73: a click anywhere on the band that is not on a button closes it at once. `bandmain` false: no band
+// (0: at once). v75: a click anywhere on the band that is not on a button closes it at once
+// and ends the reading and the queue (the app stays). `bandmain` false: no band
 // on the main screen, letters only (13.10.2026).
 //
 // How it knows a reading started: voice.lua was told by voiced.py (`hs -c VOICEBUBBLE.show()`); this engine asks
@@ -50,6 +51,13 @@ enum BandState: String { case hidden, live, lingering, notice, test }
 // v30 (Marko, 4.11.2026: "When I press Stop ... the sub icon is left on the title bar. Everything should exit"; his v29
 // words: "Stop stops the talking completely. It exits the engine"). The subtitle's STOP ends the reading, waits for the
 // voice server's answer (1.5 s at most, post() alone was fire-and-forget), takes ▶ ■ SUB out of the menu bar and quits.
+// v75: the end of the reading and of the queue (POST /speak/stop, clear): STOP's request and the band click's
+func stopReading(_ done: @escaping () -> Void = {}) {
+    var r = URLRequest(url: URL(string: VOICE_URL + "/speak/stop")!, timeoutInterval: 1.5)
+    r.httpMethod = "POST"; r.httpBody = Data("{\"clear\": true}".utf8); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    URLSession.shared.dataTask(with: r) { _, _, _ in done() }.resume()
+}
+
 func stopAndExit() {
     var done = false
     let finish = { DispatchQueue.main.async {
@@ -57,9 +65,7 @@ func stopAndExit() {
         MenuControls.shared.removeAll()
         NSApp.terminate(nil)
     } }
-    var r = URLRequest(url: URL(string: VOICE_URL + "/speak/stop")!, timeoutInterval: 1.5)
-    r.httpMethod = "POST"; r.httpBody = Data("{\"clear\": true}".utf8); r.setValue("application/json", forHTTPHeaderField: "Content-Type")   // v43: STOP ends the reading and the queue
-    URLSession.shared.dataTask(with: r) { _, _, _ in finish() }.resume()
+    stopReading { finish() }              // v43: STOP ends the reading and the queue
     DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { finish() }
 }
 
@@ -199,7 +205,7 @@ final class BandView: NSView {
         return NSRect(x: x0, y: y0, width: x1 - x0, height: y1 - y0)
     }
     // v73 (Marko, 22.12.2026: "If I click anywhere outside the buttons, it should be closed immediately"): a click on the band
-    // that is not on a button closes it. The whole-width band has a fixed place, so it goes as the mouse goes down; the card
+    // that is not on a button closes it; v75 (26.12.2026: "I want that it vanish and it stop talking"): and ends the reading. The whole-width band has a fixed place, so it goes as the mouse goes down; the card
     // can be dragged and resized, so it goes when the mouse comes up without having moved. A press on a key never gets here.
     var closeOnDown = false
     override func mouseDown(with e: NSEvent) {
@@ -326,7 +332,7 @@ final class ScreenSub {
             subLog("geometry w=\(Int(f.width)) h=\(Int(f.height)) font=\(Int(self.size)) text=\(self.band.textRect) ctrlTop=\(self.band.ctrlTop) srcBottom=\(self.band.srcRect.maxY)")
             SubSize.save(f.size); SubPos.save(NSPoint(x: f.midX, y: f.midY), self.screen)
         }
-        band.onClick = { [weak engine] in engine?.hideByClick("a click on the band") }
+        band.onClick = { [weak engine] in engine?.hideByClick("a click on the band"); stopReading() }   // v75: it vanishes AND the voice stops
         band.onDrag = { [weak engine, weak self] o in if let s = self { engine?.dragTo(o, on: s) } }
         band.onDragEnd = { [weak engine] in engine?.dragDone() }
         // v29 (Marko, 4.11.2026: "Hide hides the subtitle, so I don't need to reach for the menu bar. Stop stops the talking

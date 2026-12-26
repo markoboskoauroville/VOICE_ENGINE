@@ -4,14 +4,15 @@ must be on screen while it plays and GONE within linger + 3 s after /speaking sa
 captures ONLY the band's window (screencapture -l) while it plays and after the end. Plays a few words on the speakers.
 Run: python3 tests/test_band.py [--shots DIR]
 v73 (22.12.2026, Marko: "If I click anywhere outside the buttons, it should be closed immediately"): --clicks makes real
-clicks through Macro Recorder. Empty places on the band: the band is gone within 100 ms of the mouse going down and stays
-gone while the voice reads on; no Answer Claude opens. Every button: it does its work and the band stays (HIDE and STOP
+clicks through Macro Recorder. v75 (26.12.2026): empty places on the band: the band is gone within 100 ms AND the reading and its
+queue end within 2 s, the app and the replay arrow live; no Answer Claude opens. Every button: it does its work and the band stays (HIDE and STOP
 take it away: that is their work; STOP quits the app, so it is last and the app is opened again) with --keys, a second run:
 the guard holds 90 s at most. A window of the test
 lies under the band, so a click that falls through never touches anything of Marko's.
 Run (each): guard run --estimate 70 --spotlight "Voice Engine" -- python3 tests/test_band.py --clicks|--keys [--shots DIR]"""
 import functools, json, os, subprocess, sys, threading, time, urllib.request
 import Quartz
+from test_replay_arrow import arrow_element
 
 print = functools.partial(print, flush=True)      # a stopped run still shows how far it came
 
@@ -36,6 +37,7 @@ def band_windows():
 # ---- v73: the clicks -------------------------------------------------------------------------------------------------
 LONG = ' '.join('This is sentence number %s of the test of the subtitle band, and it is long enough to click.' % w
                 for w in 'one two three four five six seven eight nine ten eleven twelve'.split())
+SHORT = '. '.join(LONG.split('. ')[:4]) + '.'
 KEYS = {'PREVIOUS': 24, 'PAUSE': 72, 'NEXT': 120, 'SKIP': 168, 'SLOWER': 216, 'SPEED': 270, 'FASTER': 324,
         'HIDE': 372, 'STOP': 420, 'COUNT': 464}        # the middle of each key in the 484 pt row (Subtitle.swift, `right`)
 ROW_W, ROW_MID = 484, 49      # the row's width; a height inside the keys (8 to 56 pt up) but above the guard's own 42 pt bar
@@ -165,19 +167,37 @@ def clicks(shots, spots_on, keys_on):
              'the lower right corner': lambda b: (b[0] + b[2] - 200, b[1] + b[3] - ROW_MID),
              'the (N) count': lambda b: key(b, 'COUNT')}
     try:
-        for name, at in (spots.items() if spots_on else ()):
-            b = reading()
+        # v75 (Marko, 26.12.2026: "When I click on a subtitle, I want that it vanish and it stop talking"): the band goes at
+        # once AND the reading and its queue end. SHORT readings: he hears every one.
+        for name in (('the sentence', 'left of the keys', 'the (N) count') if spots_on else ()):
+            at = spots[name]
+            b = reading(SHORT)
+            post('/speak', {'text': 'This waiting reading must never be heard.', 'from': 'test_band_2', 'user': True})
+            wait(lambda: get('/speaking')['queue'] >= 1, 5, 'the second reading is not queued')
             shot(shots, 'before.png')
             over = above(*at(b))
+            assert get('/speaking')['on'], 'the reading ended before the click'
+            off, stop = [None], [False]
+
+            def listen():
+                while not stop[0] and off[0] is None:
+                    st = get('/speaking')
+                    if not st['on'] and not st['queue']:
+                        off[0] = time.time()
+                    time.sleep(0.05)
+            th = threading.Thread(target=listen); th.start()
             down, gone = click(*at(b))
+            pump(max(0, down + 2 - time.time())); stop[0] = True; th.join()
             assert gone, 'click on %s: the band is STILL there after 1.5 s; over it: %s' % (name, over)
-            ms = (gone - down) * 1000
-            assert ms <= 100, 'click on %s: the band went only after %.0f ms' % (name, ms)
-            pump(1.6)      # longer than the app's one-second poll
-            assert get('/speaking')['on'], 'click on %s: the reading ended too' % name
-            assert not band_windows(), 'click on %s: the band came back during the same reading' % name
+            assert (gone - down) * 1000 <= 100, 'click on %s: the band went only after %.0f ms' % (name, (gone - down) * 1000)
+            assert off[0] and off[0] - down <= 2, 'click on %s: the reading is still on 2 s after the click; over it: %s' % (name, over)
+            assert app_runs(), 'click on %s: the app is gone' % name
+            assert arrow_element() is not None, 'click on %s: the replay arrow is gone' % name
             assert had_answer or not answer_open(), 'click on %s opened Answer Claude' % name
-            print('PASS: click on %s: band gone in %.0f ms, stays gone, the voice reads on' % (name, ms))
+            shot(shots, 'after_click.png')
+            assert not band_windows(), 'click on %s: the band came back' % name
+            print('PASS: click on %s: band gone in %.0f ms and stays gone, reading and queue off in %.0f ms, app and arrow live'
+                  % (name, (gone - down) * 1000, (off[0] - down) * 1000))
 
         if not keys_on:
             print('PASS: all places'); return

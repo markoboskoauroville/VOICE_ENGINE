@@ -30,7 +30,7 @@ import AppKit
 // own first row: ON OFF · ANSWER CLAUDE · TOP ✕ (reply/main.swift).
 // v74 (23.12.2026, VE1): the app ending (a quit event, STOP on the band, an update, its own relaunch) never stops the
 // voice server; only the OFF switch (Switch.stop), `--off` and `voicectl stop` do. Test: tests/test_quit_keeps_server.py
-let VERSION = 74
+let VERSION = 75
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
