@@ -179,6 +179,8 @@ def main():
             try: p.wait(5)
             except subprocess.TimeoutExpired: p.kill()
         srv.shutdown(); subprocess.run(['defaults', 'delete', env['VE_PREFS']], capture_output=True)
+        try: os.remove(os.path.expanduser(f"~/Library/Preferences/{env['VE_PREFS']}.plist"))      # `delete` leaves an empty file
+        except OSError: pass
     assert his() == mine, "MARKO'S SWITCH CHANGED DURING THE TEST"
     print('PASS: the door, the page under the V, every setting, the targets')
 
