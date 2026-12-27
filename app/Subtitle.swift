@@ -15,7 +15,7 @@
 // GET /speaking once a second while nothing shows, and five times a second while it does. It never starts the voice.
 import AppKit
 
-let VOICE_URL = "http://127.0.0.1:8837"
+let VOICE_URL = ProcessInfo.processInfo.environment["VE_VOICE_URL"] ?? "http://127.0.0.1:8837"   // v76: a test may name its own
 let FONT = "Helvetica Neue"
 let KW: CGFloat = 0              // v43: no keys at the right any more; the group is one centred row under the text (alignment.md)
 let ROWW: [CGFloat] = [484]   // v54: ONE row of nine controls (Marko, 15.11.2026: "Make all buttons in one line")

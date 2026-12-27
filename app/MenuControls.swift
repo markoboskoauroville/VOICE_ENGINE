@@ -93,7 +93,7 @@ final class MenuControls: NSObject {
     }
 
     // v30: quitting the engine takes every item out
-    func removeAll() { remove(); ReplayArrow.shared.removeAll() }
+    func removeAll() { remove(); ReplayArrow.shared.removeAll(); VoiceLetter.shared.remove() }
 
     // v28: drawn in real colours. Until v27 "on" was a BLACK filled box (not a template, so the system did not tint it):
     // on the dark menu bar it vanished, the bug Marko saw ("If I press Subtitle, then this icon ... disappears").

@@ -30,7 +30,9 @@ import AppKit
 // own first row: ON OFF · ANSWER CLAUDE · TOP ✕ (reply/main.swift).
 // v74 (23.12.2026, VE1): the app ending (a quit event, STOP on the band, an update, its own relaunch) never stops the
 // voice server; only the OFF switch (Switch.stop), `--off` and `voicectl stop` do. Test: tests/test_quit_keeps_server.py
-let VERSION = 75
+// v76 (27.12.2026, VV1): the letter V in the menu bar, green = voice on, white = off, a click switches (VoiceLetter.swift).
+// Test: tests/test_letter_v.py (VE_STATE_FILE and VE_VOICE_URL point a test copy at its own switch file and server).
+let VERSION = 76
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -321,12 +323,15 @@ final class Switch: ObservableObject {
 
 // v64: THE GLOBAL SWITCH. The state is the file ~/.mantra/voice_engine_state, nothing else; this object only mirrors it.
 final class GlobalVoice: ObservableObject {
-    static let path = HOME + "/.mantra/voice_engine_state"
+    static let shared = GlobalVoice()      // v76: one object for the window's button and the letter V
+    static let path = ProcessInfo.processInfo.environment["VE_STATE_FILE"] ?? HOME + "/.mantra/voice_engine_state"
     @Published var on = true
     private var timer: Timer?
     init() {
         read()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.read() }
+        let t = Timer(timeInterval: 0.5, repeats: true) { [weak self] _ in self?.read() }
+        RunLoop.main.add(t, forMode: .common)      // v76: also while a menu is open; always within a second
+        timer = t
     }
     static func fileOn() -> Bool {
         ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "on").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != "off"
@@ -334,7 +339,7 @@ final class GlobalVoice: ObservableObject {
     func read() { let v = GlobalVoice.fileOn(); if v != on { on = v } }
     func toggle() {
         let v = !on
-        try? FileManager.default.createDirectory(atPath: HOME + "/.mantra", withIntermediateDirectories: true)
+        try? FileManager.default.createDirectory(atPath: (GlobalVoice.path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         try? ((v ? "on" : "off") + "\n").write(toFile: GlobalVoice.path, atomically: true, encoding: .utf8)
         on = v
         if !v {    // what plays now stops at once and the queue is emptied
@@ -568,7 +573,7 @@ struct Settings: View {
     @StateObject var engine = Engine()
     @StateObject var sw = Switch()
     @StateObject var outputs = Outputs()
-    @StateObject var gv = GlobalVoice()
+    @StateObject var gv = GlobalVoice.shared
     @AppStorage("tab") var tab = "ENGINE"
     var body: some View {
         // v47 (14.11.2026): the rows scroll inside a window no taller than the screen; v46's SPEAKS ON made the content taller
@@ -833,6 +838,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--test-subtitle") { SubtitleEngine.shared.test(i + 1 < a.count ? a[i + 1] : "Marko, this is a test of the subtitle.", 8); return }
         Updater.checkAtStart()                  // v50: asks to update at start (MANTRA_MANIFEST kits/mac-updater)
+        VoiceLetter.shared.start()              // v76: first of our items, so it stands to the right of the others
         Owner.shared.begin()                    // v31: this app IS the engine: the voice comes and goes with it
         OtherSound.shared.start()               // v65: the other sound goes down while she speaks (Duck.swift)
         // v9 (18.10.2026): brought back by the star at login (--login), the subtitle runs and the window waits
