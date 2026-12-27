@@ -84,6 +84,18 @@ def window(pid):
     return ws[0] if ws else None
 
 
+def under_v(pid):
+    """the page's bounds when it hangs under this copy's V on the MacBook's display, else None"""
+    w, h = window(pid), built_in()
+    vs = [v['kCGWindowBounds'] for v in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionAll, 0)
+          if v['kCGWindowOwnerPID'] == pid and v.get('kCGWindowLayer') == 25 and v['kCGWindowBounds']['X'] >= h.origin.x]
+    if not w or not vs: return None
+    b, v = w['kCGWindowBounds'], vs[0]
+    right = h.origin.x + h.size.width
+    return b if (h.origin.x <= b['X'] and b['X'] + b['Width'] <= right and 0 < b['Y'] - h.origin.y < 60 and b['Y'] + b['Height'] <= h.origin.y + h.size.height
+                 and b['X'] - 6 <= v['X'] <= b['X'] + b['Width']) else None
+
+
 def main():
     mine = his()
     open(FILE, 'w').write('off\n'); open(TMP + '/voiceout.py', 'w').write(VOICEOUT)
@@ -94,6 +106,10 @@ def main():
     p = subprocess.Popen([APP + '/Contents/MacOS/VoiceEngine', '--login'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=env)
     try:
         assert until(up, 10) is not None, f'no API door on 127.0.0.1:{PORT}'
+        # opened the moment the app lives (every start by hand does this): the V has no place in the bar yet
+        call('/page', {'open': True})
+        assert until(lambda: under_v(p.pid), 6) is not None, f'opened at the start: not under the V: {window(p.pid) and dict(window(p.pid)["kCGWindowBounds"])}'
+        call('/page', {'open': False}); assert until(lambda: not page(), 2) is not None
         assert until(lambda: letter(p.pid) is not None, 8) is not None, 'no V'
         s = call('/state')[1]
         assert s['on'] is False and s['page']['open'] is False and s['last'] == 'The newest talk.' and s['queue'] == 2, s
@@ -104,14 +120,12 @@ def main():
         assert open(FILE).read() == 'off\n', 'the V still switches'
         assert until(lambda: call('/state')[1]['page'].get('ready'), 8) is not None, 'the page never drew itself'
         w = window(p.pid); assert w, 'no page window'
-        b, h = w['kCGWindowBounds'], built_in()
-        assert h.origin.x <= b['X'] and b['X'] + b['Width'] <= h.origin.x + h.size.width and b['Y'] - h.origin.y < 60 \
-            and b['Y'] + b['Height'] <= h.origin.y + h.size.height, f'not under the V on the MacBook: {dict(b)}'
+        assert under_v(p.pid), f'not under the V on the MacBook: {dict(w["kCGWindowBounds"])}'
         if os.environ.get('VE_SHOT'):
             time.sleep(1.5); subprocess.run(['screencapture', '-x', '-o', '-l', str(w['kCGWindowNumber']), os.environ['VE_SHOT']], check=True)
         assert AXUIElementPerformAction(letter(p.pid), 'AXPress') == 0
         assert until(lambda: not page(), 3) is not None, 'a second press did not close the page'
-        assert call('/page', {'open': True})[0] == 200 and page() and call('/page', {'open': False})[0] == 200 and not page()
+        assert call('/page', {'open': True})[0] == 200 and until(page, 3) is not None and call('/page', {'open': False})[0] == 200 and not page()
 
         if os.environ.get('VE_SHOT'):                       # the panels that start folded, each filling the page
             for name in ('subtitles', 'place', 'engine'):

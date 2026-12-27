@@ -156,3 +156,4 @@ Sessions must be silent whether the app runs or not, so the state is `~/.mantra/
 - A panel that takes no focus needs `canBecomeKey` (typing in the search) and a WKWebView with `acceptsFirstMouse` (the first click works).
 - panels.js: a folded panel that fills the page stayed empty (`.pn-folded>.pn-bd` wins); web/index.html shows it. Only the picture of every panel found it.
 - A test copy of the app shares his preferences (same bundle id): VE_PREFS names its own set.
+- v81: for the first moments after the start a status item has no place (x about 0, no real bar): anything that hangs under it waits, and is held whole on ONE chosen display. v80 went out with this fault; the test passed when it was slow and failed when it was quick.

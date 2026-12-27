@@ -39,7 +39,8 @@ import AppKit
 // including targeting the voice engine to multiple devices"; "API door built to the V"): the V opens a mini web page (VoicePage.swift,
 // web/index.html); everything on it is a call on the app's API door (Door.swift, Api.swift, API.md). The settings window of v1-v79
 // and the drop-down of v78 are gone. Test: tests/test_door.py.
-let VERSION = 80
+// v81: opened right after the start, the page waits until the V has its place in the bar (it opened beside it or outside the screen).
+let VERSION = 81
 /// the app's own preferences; a test names its own set
 let PREFS = ProcessInfo.processInfo.environment["VE_PREFS"].flatMap { UserDefaults(suiteName: $0) } ?? UserDefaults.standard
 let APP_NAME = "Voice Engine (Mantra)"

@@ -19,6 +19,15 @@ final class VoicePage: NSObject, WKNavigationDelegate {
     func open(on panelName: String? = nil) {
         if panel == nil { make() }
         guard let p = panel, !p.isVisible else { return }
+        // just after the start the V has no place in the bar yet (it stands at the far left or outside): wait for it, 3 s at most
+        if !letterStands, waited < 30 {
+            waited += 1
+            let w = DispatchWorkItem { [weak self] in self?.open(on: panelName) }
+            waiting?.cancel(); waiting = w
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.1, execute: w)
+            return
+        }
+        waited = 0
         place(p)
         web?.load(URLRequest(url: URL(string: "http://127.0.0.1:\(Api.shared.port)/" + (["targets", "voice", "subtitles", "place", "engine"].contains(panelName) ? "#" + panelName! : ""))!, cachePolicy: .reloadIgnoringLocalCacheData))
         p.orderFrontRegardless()
@@ -33,7 +42,14 @@ final class VoicePage: NSObject, WKNavigationDelegate {
     }
     private func elsewhere() { if !PREFS.bool(forKey: "pagePinned") { close() } }
 
+    private var waited = 0, waiting: DispatchWorkItem?
+    private var letterStands: Bool {
+        guard let w = VoiceLetter.shared.button?.window, let s = w.screen else { return false }
+        return w.frame.midX > s.frame.minX + 100 && w.frame.midX < s.frame.maxX && w.frame.midY > s.frame.maxY - 60
+    }
+
     func close() {
+        waiting?.cancel(); waiting = nil; waited = 0
         monitors.forEach(NSEvent.removeMonitor); monitors = []
         panel?.orderOut(nil)
         web?.loadHTMLString("", baseURL: nil)          // a closed page asks nothing
@@ -72,22 +88,23 @@ final class VoicePage: NSObject, WKNavigationDelegate {
     // without the mouse (the door, a test, the star): on the MacBook's own display, the V stands as far from its right edge.
     private func place(_ p: NSPanel) {
         guard let b = VoiceLetter.shared.button, let win = b.window else { p.center(); return }
-        var at = win.convertToScreen(b.convert(b.bounds, to: nil))
-        let m = NSEvent.mouseLocation
-        func bar(_ s: NSScreen, _ midX: CGFloat) -> NSRect { NSRect(x: midX - at.width / 2, y: s.visibleFrame.maxY, width: at.width, height: at.height) }
+        let v = win.convertToScreen(b.convert(b.bounds, to: nil)), m = NSEvent.mouseLocation
+        guard var s = win.screen ?? NSScreen.main else { p.center(); return }
+        var x = v.minX
         if let e = NSApp.currentEvent, [.leftMouseUp, .leftMouseDown].contains(e.type),
-           let s = NSScreen.screens.first(where: { NSMouseInRect(m, $0.frame, false) }), m.y > s.frame.maxY - 40 {
-            if !at.insetBy(dx: -2, dy: -4).contains(m) { at = bar(s, m.x) }
-        } else if let home = win.screen, CGDisplayIsBuiltin(Self.id(home)) == 0, let s = NSScreen.screens.first(where: { CGDisplayIsBuiltin(Self.id($0)) != 0 }) {
-            at = bar(s, s.frame.maxX - (home.frame.maxX - at.midX))
+           let clicked = NSScreen.screens.first(where: { NSMouseInRect(m, $0.frame, false) }), m.y > clicked.frame.maxY - 40 {
+            if clicked != s || !v.insetBy(dx: -2, dy: -4).contains(m) { x = m.x - v.width / 2 }
+            s = clicked
+        } else if CGDisplayIsBuiltin(Self.id(s)) == 0, let mac = NSScreen.screens.first(where: { CGDisplayIsBuiltin(Self.id($0)) != 0 }) {
+            x = mac.frame.maxX - (s.frame.maxX - v.minX)
+            s = mac
         }
+        // always whole on that one display, whatever the V says
+        let top = s.visibleFrame.maxY - 4
         var f = NSRect(origin: .zero, size: Self.size)
-        f.origin.x = at.minX
-        if let s = NSScreen.screens.first(where: { $0.frame.insetBy(dx: 0, dy: -2).contains(NSPoint(x: at.midX, y: at.midY)) }) {
-            f.size.height = min(Self.size.height, at.minY - s.visibleFrame.minY - 12)
-            f.origin.x = min(max(at.minX, s.frame.minX + 6), s.frame.maxX - f.width - 6)
-        }
-        f.origin.y = at.minY - f.height - 4
+        f.size.height = min(Self.size.height, top - s.visibleFrame.minY - 8)
+        f.origin.x = min(max(x, s.frame.minX + 6), s.frame.maxX - f.width - 6)
+        f.origin.y = top - f.height
         p.setFrame(f, display: true)
     }
 }
