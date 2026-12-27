@@ -13,12 +13,23 @@ final class VoiceLetter: NSObject {
 
     func start() {
         guard item == nil else { return }
+        firstPlace()
         let s = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         s.autosaveName = "VoiceEngineV"
         s.button?.target = self; s.button?.action = #selector(pressed)
         s.button?.setAccessibilityIdentifier("voice-letter")
         item = s
         follow = GlobalVoice.shared.$on.sink { [weak self] on in self?.paint(on) }   // every change, whoever made it
+    }
+
+    // v79 (27.12.2026, VV4): left of Macro Recorder's item the V moved 116 pt while a macro ran (that item then shows its status words),
+    // and left the MacBook's bar altogether (the notch), so no macro could click it. Once: right of every item whose width changes,
+    // 175 pt from the right end (System Monitor stands at 176). After that the place is his: he drags it with Command.
+    private func firstPlace() {
+        let d = UserDefaults.standard, done = "VoiceLetterPlaced79"
+        guard !d.bool(forKey: done) else { return }
+        d.set(175, forKey: "NSStatusItem Preferred Position VoiceEngineV")
+        if ProcessInfo.processInfo.environment["VE_STATE_FILE"] == nil { d.set(true, forKey: done) }     // a test copy decides nothing
     }
 
     // v77 (27.12.2026): on = the kit's copper, off = the app's gray (dark bar 4.1:1, light bar 3.4:1); sRGB (nscolour() is calibrated)

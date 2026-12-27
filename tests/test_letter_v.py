@@ -4,7 +4,7 @@ Runs its OWN copy of the app (VE_APP=/path/to.app, default the installed one) wi
 (VE_STATE_FILE) and a stand-in voice server (VE_VOICE_URL), so Marko's switch and his voice are never touched; at the end
 it proves his file is the same, byte and time. Plays nothing. About 30 s. exit 0 = green.
 `--clicks`: only the real mouse, through the Macro Recorder, on the V of the MacBook's display: V, V again, then elsewhere
-(27.12.2026: not green yet, the Recorder's click reached the V's place and the V did not take it; cause open).
+(until v78 it missed: a running macro widens the Recorder's own item, which pushed the V away; v79 stands right of it). It clicks only when its OWN V is under the point.
 VV3 (v78): the V is the ONLY menu-bar item (the replay arrow is gone); a press switches AND opens a drop-down under it (AX
 `voice-menu-state`, `replay-last`); a second press switches back and leaves it open; Replay with the switch off sends one
 reading ("user": true) of the newest talk and leaves the switch off; the drop-down goes by itself.
@@ -86,10 +86,23 @@ def clicks(pid, val):
     """real clicks: the V switches and opens, the V again switches back and stays open, a click elsewhere closes and switches nothing"""
     import AppKit
     home = built_in(); x0, y0, w0 = home.origin.x, home.origin.y, home.size.width
-    vs = [w['kCGWindowBounds'] for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0)
-          if w['kCGWindowOwnerPID'] == pid and w.get('kCGWindowLayer') == 25 and x0 <= w['kCGWindowBounds']['X'] < x0 + w0]
-    assert len(vs) == 1, f'{len(vs)} V on the built-in display'
-    v = vs[0]
+    def bars():
+        return [w for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0)
+                if w.get('kCGWindowLayer') == 25 and w['kCGWindowBounds']['Height'] < 60]
+
+    def on_v():      # read before EVERY click: the bar shifts when an item comes or goes, and the live V stands beside this one
+        vs = [w['kCGWindowBounds'] for w in bars() if w['kCGWindowOwnerPID'] == pid and x0 <= w['kCGWindowBounds']['X'] < x0 + w0]
+        assert len(vs) == 1, f'{len(vs)} V on the built-in display'
+        return vs[0]['X'] + vs[0]['Width'] / 2, vs[0]['Y'] + vs[0]['Height'] / 2
+
+    def owners(x, y):
+        return {w['kCGWindowOwnerPID'] for w in bars() if w['kCGWindowBounds']['X'] <= x < w['kCGWindowBounds']['X'] + w['kCGWindowBounds']['Width']
+                and w['kCGWindowBounds']['Y'] <= y < w['kCGWindowBounds']['Y'] + w['kCGWindowBounds']['Height']}
+
+    def click_v():
+        at = on_v(); time.sleep(0.7)
+        assert on_v() == at and owners(*at) == {pid}, 'the menu bar is moving: no click, it could meet his own V'
+        click(*at)
     AppKit.NSApplication.sharedApplication().setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
     top = AppKit.NSScreen.screens()[0].frame().size.height       # my own window takes the click elsewhere, nothing of his does
     sh = AppKit.NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(((x0 + 600, top - y0 - 600), (200, 120)),
@@ -101,20 +114,15 @@ def clicks(pid, val):
         r = subprocess.run(['macro', 'do', 'CoordMode "Mouse", "Screen"\nClick %d, %d' % (x, y)], capture_output=True, text=True, timeout=60)
         assert r.returncode == 0, r.stdout + r.stderr
         AppKit.NSRunLoop.currentRunLoop().runUntilDate_(AppKit.NSDate.dateWithTimeIntervalSinceNow_(0.3))
-    on_v = (v['X'] + v['Width'] / 2, v['Y'] + v['Height'] / 2)
     shown = lambda: inmenu(pid, 'replay-last') is not None
 
-    def under():      # what a click there meets: the windows from the front, the pointer
-        m = Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
-        return (round(m.x), round(m.y)), dict(v), [(w.get('kCGWindowOwnerName'), w['kCGWindowOwnerPID'] == pid, w['kCGWindowLayer'], w['kCGWindowBounds']['Width'])
-            for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0)
-            if w['kCGWindowBounds']['X'] <= on_v[0] < w['kCGWindowBounds']['X'] + w['kCGWindowBounds']['Width']
-            and w['kCGWindowBounds']['Y'] <= on_v[1] < w['kCGWindowBounds']['Y'] + w['kCGWindowBounds']['Height']][:6]
-    click(*on_v)
-    assert until(lambda: val() == 'on' and shown(), 2) is not None, ('real click 1', val(), shown(), under())
+    click_v()
+    assert until(lambda: val() == state() == 'on' and shown(), 1) is not None, ('real click 1', val(), shown())
+    time.sleep(0.4); assert colour(pid, 'clicked_on') == 'orange'
     shoot_menu(pid, 'clicked')
-    click(*on_v)
-    assert until(lambda: val() == 'off', 2) is not None and shown(), ('real click 2', val(), shown())
+    click_v()
+    assert until(lambda: val() == state() == 'off', 1) is not None and shown(), ('real click 2', val(), shown())
+    time.sleep(0.4); assert colour(pid, 'clicked_off') == 'gray'
     click(x0 + 700, y0 + 540)
     assert until(lambda: not shown(), 2) is not None, 'a click elsewhere left the drop-down open'
     assert (val(), state()) == ('off', 'off')

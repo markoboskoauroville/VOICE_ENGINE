@@ -145,3 +145,8 @@ Sessions must be silent whether the app runs or not, so the state is `~/.mantra/
 - `record ?? newest()` cached the first record for the app's whole life, so Replay repeated an old talk. A "last" thing is read at the press. The old test read one text only and never saw it: a test of "the last" needs two.
 - "His hand wins" over a state file: compare inode and mtime of the file you wrote, not its word; off and on again is a press too.
 - Never send `Click "Down"` and `Click "Up"` as separate Macro steps: the Recorder can stop between them and leave the button down.
+
+## 27.12.2026 (v79): the click that missed was the menu bar moving
+- While any macro runs, Macro Recorder's item grows from 19 to 135 pt (its status words). Everything LEFT of it moves 116 pt, and on the MacBook's bar the V vanished (no room beside the notch). The Recorder's click met another app's item. Sample CGWindowList DURING a macro, not before it. The V now stands right of it (`NSStatusItem Preferred Position`, points from the right end, written before autosaveName).
+- `macro ax-find "Voice Engine" "#voice-letter" --menus`: without `--menus` ax-find reads windows only, so the V looked gone.
+- A click test beside a live copy of the app must check, right before each click, that its OWN item is under the point: a probe once switched Marko's voice off. A script that waits for a lease must stop when the wait times out.

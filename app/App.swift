@@ -34,7 +34,8 @@ import AppKit
 // Test: tests/test_letter_v.py (VE_STATE_FILE and VE_VOICE_URL point a test copy at its own switch file and server).
 // v78 (27.12.2026, VV3): one standing menu-bar item, the V: a press switches and opens a drop-down with Replay the last talk
 // (VoiceMenu.swift, ReplayLast.swift); `voiceengine say en|hr "text"`: on, speak to the end, off. Tests: test_letter_v.py, test_say.py.
-let VERSION = 78
+// v79 (27.12.2026, VV4): the V stands right of Macro Recorder's item, so a macro can click it. Test: test_letter_v.py --clicks.
+let VERSION = 79
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
