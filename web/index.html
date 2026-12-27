@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Voice Engine</title>
+<link rel="stylesheet" href="/mantra.css"><link rel="stylesheet" href="/panels.css">
+<style>
+/* the mini page of the V (HONEYCOMB template): only sizes and rows here, every colour is a token of mantra.css; on = --ac, off = gray */
+body.mp{font-size:13px;line-height:1.35;user-select:none;-webkit-user-select:none;cursor:default}
+main{padding:0 14px 14px}
+header{position:sticky;top:0;z-index:20;background:var(--bg);padding:12px 14px 10px}
+.title{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;margin-bottom:10px}
+.title .mp-brand{font-size:11px;letter-spacing:.2em}
+#version{justify-self:end;background:none;border:0;padding:2px 0;color:var(--mu);font:11px var(--mono);cursor:pointer}
+#version:hover{color:var(--ac2);text-decoration:underline}
+#power{display:flex;align-items:center;justify-content:space-between;width:100%;height:52px;padding:0 16px;border-radius:var(--r-in);border:1px solid var(--ln);background:var(--sf);color:var(--mu);font:500 17px var(--sans);cursor:pointer}
+#power.on{border-color:var(--ac);color:var(--ink)}
+.sw{flex:none;position:relative;width:38px;height:22px;border-radius:999px;background:var(--hi);border:1px solid var(--ln)}
+.sw:after{content:"";position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:var(--mu);transition:left .15s}
+.on>.sw{background:var(--ac);border-color:var(--ac)}.on>.sw:after{left:18px;background:var(--ink)}
+.play{display:flex;gap:8px;margin:8px 0}
+.play .mp-btn{height:34px;padding:0 14px;font-size:13px}
+.play .mp-btn:first-child{flex:1;justify-content:center}
+.mp-btn:disabled{opacity:.45;cursor:default}
+#find{width:100%;height:32px;border-radius:var(--r-in);font-size:13px}
+#last{color:var(--mu);font-size:12px;margin:0 2px 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pn-bd{padding:4px 12px 8px}
+html .pn.pn-max-on>.pn-bd{display:block}      /* a folded panel that fills the page shows what it holds */
+.row{display:flex;align-items:center;gap:12px;min-height:36px;width:100%;padding:4px 0;border:0;background:none;color:var(--ink);font:13px var(--sans);text-align:left}
+button.row{cursor:pointer}
+.row .name{flex:1;min-width:0}.row .name small{display:block;color:var(--mu);font-size:11px}
+.row.off{color:var(--fa)}.row.off .name small{color:var(--mu)}
+.row.dead{cursor:default}.row.dead .sw{opacity:.5}
+.row output{width:62px;text-align:right;font:12px var(--mono);color:var(--ac2)}
+.row input[type=range]{-webkit-appearance:none;appearance:none;width:130px;height:18px;margin:0;background:linear-gradient(var(--ln),var(--ln)) center/100% 2px no-repeat}
+.row input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--ac)}
+.row input[type=range]:disabled::-webkit-slider-thumb{background:var(--mu)}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-track{background:none}::-webkit-scrollbar-thumb{background:var(--ln);border-radius:4px}
+.row select{-webkit-appearance:none;appearance:none;cursor:pointer;max-width:190px;height:28px;border-radius:var(--r-chip);border:1px solid var(--ln);background:var(--rs);color:var(--ink);font:13px var(--sans);padding:0 24px 0 10px;background:var(--rs) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%23a5998a'/%3E%3C/svg%3E") right 9px center no-repeat}
+.row select:hover:enabled{border-color:var(--ac)}.row select:disabled{color:var(--fa);cursor:default}
+.dots{display:flex;gap:9px}.dots button{width:18px;height:18px;padding:0;border-radius:50%;border:1px solid var(--ln);cursor:pointer}
+.dots .on{outline:2px solid var(--ac);outline-offset:2px}
+.act{background:none;border:0;padding:8px 0;margin-right:18px;color:var(--ac2);font:13px var(--sans);cursor:pointer}.act:hover{text-decoration:underline;text-underline-offset:4px}
+#say{position:fixed;left:14px;right:14px;bottom:12px;z-index:40;padding:10px 14px;border-radius:var(--r-in);background:var(--rs);border:1px solid var(--ac);color:var(--ink)}#say:empty{display:none}
+</style></head>
+<body class="mp">
+<header>
+  <div class="title"><span class="mp-brand">Voice</span><button class="pn-close" id="close">Close app</button><button id="version" title="Look for a new version"></button></div>
+  <button id="power" role="switch"><span id="powerword"></span><span class="sw"></span></button>
+  <div class="play"><button class="mp-btn quiet" id="replay"></button><button class="mp-btn quiet" id="clear"></button></div>
+  <p id="last"></p>
+  <input type="search" class="mp-input" id="find" placeholder="Find a setting" autocomplete="off" spellcheck="false">
+</header>
+<main data-panel-col="main">
+  <section data-panel="targets" data-title="Where it speaks"><div id="targets"></div><div data-group="targets"></div></section>
+  <section data-panel="voice" data-title="Voice"><div data-group="voice"></div><button class="act" data-post="/hear" data-find>Hear it</button></section>
+  <section data-panel="subtitles" data-title="Subtitles"><div data-group="subtitles"></div><button class="act" data-post="/subtitle/test" data-find>Show a test subtitle</button></section>
+  <section data-panel="place" data-title="Subtitle place and background"><div data-group="place"></div></section>
+  <section data-panel="engine" data-title="Engine"><div data-group="engine"></div><div id="server"></div></section>
+</main>
+<div id="say" role="status"></div>
+<script src="/panels.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const first = !localStorage.getItem("panels:voice");
+const P = Panels.init({ page: "voice", search: $("find"), items: "[data-find]" });
+let S = null, held = 0, drawn = {}, timer;
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+function say(t) { $("say").textContent = t; clearTimeout(timer); timer = setTimeout(() => $("say").textContent = "", 5000); }
+
+async function post(path, body) {
+  try {
+    const a = await (await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body || {}) })).json();
+    if (!a.ok) say(a.error || "That did not work");
+    return a;
+  } catch (e) { say("The app does not answer"); return { ok: false }; }
+}
+async function act(path, body) { const a = await post(path, body); held = 0; await look(); return a; }
+
+function toggle(name, small, on, dead, press) {
+  const b = el("button", "row" + (on ? " on" : "") + (dead ? " off dead" : "")), n = el("span", "name", name);
+  if (small) n.append(el("small", "", small));
+  b.setAttribute("role", "switch"); b.setAttribute("aria-checked", on); b.dataset.find = "";
+  b.append(n, el("span", "sw")); b.onclick = press;
+  return b;
+}
+const number = (s, v) => (s.step < 1 ? (+v).toFixed(1) : Math.round(v)) + " " + s.unit;
+
+function row(s) {
+  if (s.kind === "switch") return toggle(s.label, s.why, s.value, !!s.why, () => act("/set", { [s.key]: !s.value }));
+  const r = el("label", "row" + (s.why ? " off" : "")), n = el("span", "name", s.label);
+  if (s.why) n.append(el("small", "", s.why));
+  r.dataset.find = (s.options || []).map(o => o.name).join(" "); r.append(n);
+  if (s.kind === "range") {
+    const i = el("input"), o = el("output", "", number(s, s.value));
+    i.type = "range"; i.min = s.min; i.max = s.max; i.step = s.step; i.value = s.value; i.disabled = !!s.why;
+    i.oninput = () => { held = Date.now(); o.textContent = number(s, i.value); };
+    i.onchange = () => act("/set", { [s.key]: +i.value });
+    r.append(i, o);
+  } else if (s.kind === "choice") {
+    const c = el("select"), known = s.options.some(o => o.value === s.value);
+    if (!known) c.append(new Option(s.key === "position" ? "Where you dragged it" : "None", "x", true, true));
+    s.options.forEach((o, n) => c.append(new Option(o.name, n, false, o.value === s.value)));
+    c.disabled = !!s.why; c.onfocus = () => held = Date.now() + 15000; c.onblur = () => held = 0;
+    c.onchange = () => { if (c.value !== "x") act("/set", { [s.key]: s.options[+c.value].value }); c.blur(); };
+    r.append(c);
+  } else {
+    const d = el("span", "dots");
+    for (const o of s.options) {
+      const b = el("button", o.value === s.value ? "on" : ""); b.type = "button"; b.title = o.name; b.setAttribute("aria-label", s.label + ": " + o.name);
+      if (o.value) b.style.background = o.value; else { b.textContent = "–"; b.style.cssText = "background:none;color:var(--mu);line-height:1"; }
+      b.onclick = e => { e.preventDefault(); act("/set", { [s.key]: o.value }); };
+      d.append(b);
+    }
+    r.append(d);
+  }
+  return r;
+}
+/* only what changed is drawn again, so nothing jumps under the pointer */
+function fill(host, key, data, make) {
+  const now = JSON.stringify(data); if (drawn[key] === now) return false;
+  drawn[key] = now; host.replaceChildren(...data.map(make)); return true;
+}
+
+function paint() {
+  $("power").classList.toggle("on", S.on); $("power").setAttribute("aria-checked", S.on);
+  $("powerword").textContent = S.on ? "Voice is on" : "Voice is off";
+  $("version").textContent = "v" + S.version;
+  $("replay").textContent = S.replaying ? "Stop the replay" : "Replay the last talk"; $("replay").disabled = !S.last && !S.replaying;
+  $("clear").textContent = S.queue ? `Clear queue (${S.queue})` : "Clear queue"; $("clear").disabled = !S.queue;
+  $("last").textContent = S.last || "Nothing has been read yet"; $("last").title = S.last.slice(0, 400);
+  let changed = fill($("targets"), "targets", S.targets, t => toggle(t.name, t.why, t.on, !t.up && !t.on, () => t.up || t.on ? act("/target", { id: t.id, on: !t.on }) : say(t.why)));
+  for (const h of document.querySelectorAll("[data-group]"))
+    changed = fill(h, h.dataset.group, S.settings.filter(s => s.group === h.dataset.group), row) || changed;
+  changed = fill($("server"), "server", [S.server.up], up => toggle("Voice server", up ? "Running. Off also closes this app" : "Stopped", up, false, () => act("/server", { on: !up }))) || changed;
+  if (changed) P.apply();
+}
+async function look() {
+  if (P.busy() || Date.now() - held < 1500) return;
+  try { S = await (await fetch("/state", { cache: "no-store" })).json(); } catch (e) { return; }
+  if (S.closing) return window.close();
+  const start = !drawn.voice; paint();
+  if (start) {
+    if (first) ["subtitles", "place", "engine"].forEach(p => P.fold(p, true));     // simple first: the rest one click away
+    if (location.hash) P.max(location.hash.slice(1));          // the door opened it on one panel
+    post("/page/ready");
+  }
+}
+$("power").onclick = () => act("/toggle");
+$("replay").onclick = () => act("/replay");
+$("clear").onclick = () => act("/queue/clear");
+$("close").onclick = () => post("/quit");
+$("version").onclick = async () => { say("Looking for a new version"); const a = await post("/update"); if (a.message) say(a.message); };
+document.querySelectorAll("[data-post]").forEach(b => b.onclick = () => post(b.dataset.post));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("find").value) post("/page", { open: false }); });
+look(); setInterval(look, 1000);
+</script>
+</body></html>

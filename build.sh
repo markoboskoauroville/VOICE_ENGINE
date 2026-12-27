@@ -26,6 +26,9 @@ cat > "$APP/Contents/Info.plist" <<PL
 </dict></plist>
 PL
 mkdir -p "$APP/Contents/Resources"; cp icon/subtitle.icns "$APP/Contents/Resources/AppIcon.icns"
+# v80: the mini web page; the kit and the shared panel module are copied unchanged from their own homes
+mkdir -p "$APP/Contents/Resources/web"
+cp web/index.html ../MANTRA_PRODUCTION_DESIGN_GUIDE/kit/mantra.css ../MANTRA_MANIFEST/modules/ui/panels/panels.js ../MANTRA_MANIFEST/modules/ui/panels/panels.css "$APP/Contents/Resources/web/"
 codesign --force -s "${SIGN:-Mantra Apps}" "$APP"
 # the answer box, its own small AppKit app (the SwiftUI scene never opened a window when launched by a click)
 A="build/Answer Claude (Mantra).app"; rm -rf "$A"; mkdir -p "$A/Contents/MacOS"

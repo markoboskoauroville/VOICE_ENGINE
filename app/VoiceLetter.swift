@@ -5,7 +5,7 @@ import Combine
 // can switch on/off quickly voice engine. So you know, are you talking to me or are you not talking to me? Simple."
 // Only the letter V: v77: ORANGE #e9853b = the voice is on, GRAY #7A8087 = off. One click = the VOICE ENGINE button of the window: the same
 // GlobalVoice.shared, so the same file and, for off, the same stop and emptied queue. It stands as long as the app runs.
-// v78 (VV3): the ONLY standing item; the press switches and opens the drop-down (VoiceMenu.swift).
+// v78 (VV3): the ONLY standing item. v80 (VV5): a press opens the mini web page (VoicePage.swift) and switches nothing.
 final class VoiceLetter: NSObject {
     static let shared = VoiceLetter()
     private var item: NSStatusItem?
@@ -61,13 +61,13 @@ final class VoiceLetter: NSObject {
     }
 
     @objc private func pressed() {
-        GlobalVoice.shared.read()      // the file rules: a change made a moment ago elsewhere is what gets toggled
-        GlobalVoice.shared.toggle()
-        if let b = item?.button { VoiceMenu.shared.open(under: b) }
+        VoicePage.shared.toggle()      // v80: the press opens / closes the page; the switch is on the page
     }
 
+    var button: NSStatusBarButton? { item?.button }
+
     func remove() {
-        VoiceMenu.shared.close(); follow = nil
+        VoicePage.shared.close(); follow = nil
         if let s = item { NSStatusBar.system.removeStatusItem(s) }
         item = nil
     }

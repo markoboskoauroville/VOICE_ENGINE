@@ -150,3 +150,9 @@ Sessions must be silent whether the app runs or not, so the state is `~/.mantra/
 - While any macro runs, Macro Recorder's item grows from 19 to 135 pt (its status words). Everything LEFT of it moves 116 pt, and on the MacBook's bar the V vanished (no room beside the notch). The Recorder's click met another app's item. Sample CGWindowList DURING a macro, not before it. The V now stands right of it (`NSStatusItem Preferred Position`, points from the right end, written before autosaveName).
 - `macro ax-find "Voice Engine" "#voice-letter" --menus`: without `--menus` ax-find reads windows only, so the V looked gone.
 - A click test beside a live copy of the app must check, right before each click, that its OWN item is under the point: a probe once switched Marko's voice off. A script that waits for a lease must stop when the wait times out.
+
+## 27.12.2026, v80 (the page and the door)
+- The V stands in the bar of every display, each a window of its own: a "click elsewhere" monitor that compares with one button's window closes the page on mouse down and the press opens it again. Ask whether the window is a status-bar window.
+- A panel that takes no focus needs `canBecomeKey` (typing in the search) and a WKWebView with `acceptsFirstMouse` (the first click works).
+- panels.js: a folded panel that fills the page stayed empty (`.pn-folded>.pn-bd` wins); web/index.html shows it. Only the picture of every panel found it.
+- A test copy of the app shares his preferences (same bundle id): VE_PREFS names its own set.

@@ -289,13 +289,13 @@ enum SubSize {
 /// v57: the last place of the subtitle window: its centre and the display it was on (UserDefaults of this app)
 enum SubPos {
     static func load() -> NSPoint? {
-        let d = UserDefaults.standard
+        let d = PREFS
         guard d.object(forKey: "subCX") != nil, d.object(forKey: "subCY") != nil else { return nil }
         return NSPoint(x: d.double(forKey: "subCX"), y: d.double(forKey: "subCY"))
     }
     static func displayID(_ s: NSScreen) -> UInt32 { (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0 }
     static func save(_ c: NSPoint, _ s: NSScreen) {
-        let d = UserDefaults.standard
+        let d = PREFS
         d.set(Double(c.x), forKey: "subCX"); d.set(Double(c.y), forKey: "subCY"); d.set(Int(displayID(s)), forKey: "subDisplay")
     }
     /// the saved screen if it is still there, else the MacBook's own screen, else the first
@@ -303,7 +303,7 @@ enum SubPos {
         if SubtitleSettings.load().benq {      // v67: the BenQ = the display that is not the built-in one; unplugged: the built-in screen
             return NSScreen.screens.first(where: { CGDisplayIsBuiltin(displayID($0)) == 0 }) ?? NSScreen.screens.first(where: { CGDisplayIsBuiltin(displayID($0)) != 0 }) ?? NSScreen.screens.first
         }
-        let id = UInt32(UserDefaults.standard.integer(forKey: "subDisplay"))
+        let id = UInt32(PREFS.integer(forKey: "subDisplay"))
         if id != 0, let s = NSScreen.screens.first(where: { displayID($0) == id }) { return s }
         return NSScreen.screens.first(where: { CGDisplayIsBuiltin(displayID($0)) != 0 }) ?? NSScreen.screens.first
     }

@@ -2,7 +2,7 @@ import AppKit
 
 // Replay the last talk. v71 (17.12.2026), Marko: "literally repeating ... repeating the last text ... I'm not at my room, you say
 // something, I didn't hear you, I come and press this arrow." Until v77 a copper arrow of its own in the menu bar; v78 (VV3,
-// 27.12.2026: "These 2 icons should be part of one system"): a line in the drop-down of the letter V (VoiceMenu.swift).
+// 27.12.2026: "These 2 icons should be part of one system"): v80: a key on the page of the letter V.
 // The record: MANTRA_VOICE voiced.py writes every finished reading to ~/.voice_engine/last/<id>.json (text, clips with
 // file, lang, words; newest three kept). Clips present: the very same audio plays again, free. Clips gone: the text is
 // read again through the engine. His own click, "user": true: it plays with the switch off too, and leaves the switch off.

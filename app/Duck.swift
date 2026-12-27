@@ -36,8 +36,8 @@ final class OtherSound {
     static let upSecs: Float = 1.0          // Voice to Text's ramp back
 
     static var enabled: Bool {
-        get { UserDefaults.standard.object(forKey: "duckOthers") as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: "duckOthers"); log("setting: \(newValue ? "on" : "off")") }
+        get { PREFS.object(forKey: "duckOthers") as? Bool ?? true }
+        set { PREFS.set(newValue, forKey: "duckOthers"); log("setting: \(newValue ? "on" : "off")") }
     }
 
     /// shared with the IOProc (plain floats: one writer each side, a torn read is impossible on arm64/x86_64)

@@ -101,19 +101,16 @@ enum Updater {
         NSApp.terminate(nil)
     }
 
-    /// v72 (Marko, 17.12.2026): the UPDATE button in the settings. One press: check, download, and the app restarts
-    /// itself into the new version — his press is the consent, no second question. Nothing newer: one line says so.
-    static func updateNow() {
-        guard !busy else { return }
-        busy = true
-        DispatchQueue.global(qos: .utility).async {
-            let found = findAndDownload()
-            DispatchQueue.main.async {
-                busy = false
-                if let (_, app, _) = found { install(app) }
-                else { tell("\(APP_NAME) v\(VERSION) is the newest version.") }
-            }
-        }
+    /// v72 (Marko, 17.12.2026), v80 through the door: one press: check, download, and the app restarts itself into the new
+    /// version, his press is the consent. Returns the words for the page (it waits for the download).
+    static func updateNow() -> String {
+        let free: Bool = DispatchQueue.main.sync { if busy { return false }; busy = true; return true }
+        guard free else { return "Already looking for a new version" }
+        let found = findAndDownload()
+        DispatchQueue.main.async { busy = false }
+        guard let (v, app, _) = found else { return "v\(VERSION) is the newest version" }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { install(app) }
+        return "Restarting into v\(v)"
     }
 
     static func tell(_ s: String) {

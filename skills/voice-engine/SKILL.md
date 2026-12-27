@@ -14,10 +14,12 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
   --latest` (whole numbers). The GitHub build workflow is switched off (26.12.2026).
 - **Install**: register it on the Download Monitor, then `appinstall markoboskoauroville/VOICE_ENGINE
   "Voice Engine (Mantra).app" vN` (ran unhindered for v75). The in-app UPDATE button (AX `update`) also works.
-- **The letter V** (AX `voice-letter`, `app/VoiceLetter.swift`) is the ONE standing menu-bar item (v78; the replay arrow is gone):
-  copper #e9853b = voice on, gray #7A8087 = off. A press switches (`GlobalVoice.shared`) AND opens the drop-down
-  (`app/VoiceMenu.swift`: `voice-menu-state`, `replay-last`, `voice-menu-last`); a second press switches back and leaves it open;
-  it goes on a click elsewhere or by itself (8 s). ▶ ■ SUB come only while a reading plays. Not a login item (his word 27.12.2026).
+- **The letter V** (AX `voice-letter`, `app/VoiceLetter.swift`) is the ONE standing menu-bar item: copper #e9853b = voice on, gray
+  #7A8087 = off. v80: a press opens / closes the MINI WEB PAGE under it (`app/VoicePage.swift`, `web/index.html`) and switches nothing.
+  ▶ ■ SUB come only while a reading plays. Not a login item (his word 27.12.2026).
+- **The API door** 127.0.0.1:8987 (v80, `app/Api.swift`, API.md in the repo): `GET /state`, `POST /on /off /toggle /replay /set /target
+  /queue/clear /page /update /quit`. The page uses only this. A new setting = one line in `Api.all`. Test: `tests/test_door.py` (silent).
+- **Targets**: `POST /target {"id":"nothing","on":true}`; ids mac, pixel1 (not set up), pixel7, nothing; unreachable = 409 with the reason.
 - **Replay the last talk** (`app/ReplayLast.swift`): the newest talk again (saved clips via POST /speak, or the text re-read with
   `"user": true`), also with the switch off, which stays off; a reading that is on stops first; the line turns to Stop the replay.
 - **When Marko asks you to talk: `voiceengine say en "text"`** (or `hr`): off -> it switches on, speaks, waits for the END,

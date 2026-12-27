@@ -35,7 +35,13 @@ import AppKit
 // v78 (27.12.2026, VV3): one standing menu-bar item, the V: a press switches and opens a drop-down with Replay the last talk
 // (VoiceMenu.swift, ReplayLast.swift); `voiceengine say en|hr "text"`: on, speak to the end, off. Tests: test_letter_v.py, test_say.py.
 // v79 (27.12.2026, VV4): the V stands right of Macro Recorder's item, so a macro can click it. Test: test_letter_v.py --clicks.
-let VERSION = 79
+// v80 (27.12.2026, VV5, Marko: "it open web page, mini web page with settings when I can on/off and have all other settings
+// including targeting the voice engine to multiple devices"; "API door built to the V"): the V opens a mini web page (VoicePage.swift,
+// web/index.html); everything on it is a call on the app's API door (Door.swift, Api.swift, API.md). The settings window of v1-v79
+// and the drop-down of v78 are gone. Test: tests/test_door.py.
+let VERSION = 80
+/// the app's own preferences; a test names its own set
+let PREFS = ProcessInfo.processInfo.environment["VE_PREFS"].flatMap { UserDefaults(suiteName: $0) } ?? UserDefaults.standard
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -82,7 +88,7 @@ struct SubtitleSettings: Codable, Equatable {
         benq = (try? c.decode(Bool.self, forKey: .benq)) ?? z.benq
     }
 
-    static let file = URL(fileURLWithPath: NSHomeDirectory() + "/.config/subtitle.json")
+    static let file = URL(fileURLWithPath: ProcessInfo.processInfo.environment["VE_SUBTITLE_FILE"] ?? NSHomeDirectory() + "/.config/subtitle.json")
     static func load() -> SubtitleSettings {
         guard let d = try? Data(contentsOf: file), let s = try? JSONDecoder().decode(SubtitleSettings.self, from: d) else { return SubtitleSettings() }
         return s
@@ -94,144 +100,10 @@ struct SubtitleSettings: Codable, Equatable {
     }
 }
 
-// the CAMERA language: words, orange on, grey off, amber the value
 let ORANGE = Color(red: 0xE9/255, green: 0x85/255, blue: 0x3B/255)   // v77: on = the kit's copper #e9853b, off = GREY
 let GREY = Color(red: 0x7A/255, green: 0x80/255, blue: 0x87/255)
 let AMBER = Color(red: 0xE8/255, green: 0xA3/255, blue: 0x3D/255)
 let INK = Color(red: 0x0B/255, green: 0x0D/255, blue: 0x10/255)
-let SAND = Color(red: 0xF2/255, green: 0xDD/255, blue: 0xB4/255)
-
-func colour(_ hex: String) -> Color {
-    let h = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
-    let v = UInt32(h, radix: 16) ?? 0xE8A33D
-    return Color(red: Double((v >> 16) & 255) / 255, green: Double((v >> 8) & 255) / 255, blue: Double(v & 255) / 255)
-}
-
-let WORD_SWATCHES: [(String, String)] = [("RED", "#FF3B30"), ("WHITE", "#FFFFFF"), ("YELLOW", "#F5E663"), ("ORANGE", "#E8A33D"), ("GREEN", "#33D17A"), ("CYAN", "#7FDBFF")]
-let BG_SWATCHES: [(String, String)] = [("NONE", ""), ("YELLOW", "#F5E663"), ("RED", "#FF3B30"), ("WHITE", "#FFFFFF"), ("BLACK", "#000000")]
-let SWATCHES: [(String, String)] = [("ORANGE", "#E8A33D"), ("WHITE", "#FFFFFF"), ("YELLOW", "#F5E663"), ("SAND", "#F2DDB4"), ("GREEN", "#33D17A"), ("CYAN", "#7FDBFF")]
-
-final class Model: ObservableObject {
-    @Published var s = SubtitleSettings.load() { didSet { if s != oldValue && !outside { var t = s; if s.ypos == oldValue.ypos { t.ypos = SubtitleSettings.load().ypos }; t.save();   /* v45: a stale copy never overwrites the position dragged since */ if s.voice == oldValue.voice { schedulePreview() } } } }
-    private var pending: DispatchWorkItem?
-    private var outside = false
-    private var watch: Timer?
-    // the − and + on the subtitle itself change the same file: the window follows it, without a preview of its own
-    init() {
-        watch = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            guard let self = self else { return }
-            let f = SubtitleSettings.load()
-            if f != self.s { self.outside = true; self.s = f; self.outside = false }
-        }
-    }
-    func schedulePreview() {
-        pending?.cancel()
-        let w = DispatchWorkItem { Self.preview() }
-        pending = w
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.35, execute: w)
-    }
-    static func preview() {
-        SubtitleEngine.shared.test("Marko, this is how I will be written while I speak to you.", 4)
-    }
-}
-
-struct Word: View {
-    let text: String; let on: Bool; let action: () -> Void
-    var body: some View {
-        Text(text).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(on ? ORANGE : GREY)
-            .padding(.horizontal, 6).padding(.vertical, 4).contentShape(Rectangle()).onTapGesture(perform: action)
-    }
-}
-
-struct Row<Content: View>: View {
-    let name: String; let value: String; @ViewBuilder let content: Content
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                Text(name).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(GREY)
-                Spacer()
-                Text(value).font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundColor(AMBER)
-            }
-            content
-        }
-    }
-}
-
-struct Swatches: View {
-    let list: [(String, String)]; @Binding var value: String
-    var body: some View {
-        HStack(spacing: 10) {
-            ForEach(list, id: \.1) { sw in
-                ZStack {
-                    if sw.1.isEmpty { Circle().stroke(GREY, lineWidth: 1.5); Text("—").foregroundColor(GREY) }
-                    else { Circle().fill(colour(sw.1)) }
-                }
-                .frame(width: 26, height: 26)
-                .overlay(Circle().stroke(value == sw.1 ? ORANGE : Color.clear, lineWidth: 3).padding(-4))
-                .onTapGesture { value = sw.1 }
-            }
-        }.padding(.vertical, 4)
-    }
-}
-
-// 0 is forever: the subtitle stays until a click on its text (Marko, 3.10.2026: "for now it's forever")
-func lingerName(_ v: Double) -> String { v <= 0 ? "AT ONCE" : v >= 60 ? "\(Int(v / 60)) MIN" : "\(Int(v)) S" }
-
-struct BigKey: View {
-    let text: String; let action: () -> Void
-    var body: some View {
-        Text(text).font(.system(size: 34, weight: .regular)).foregroundColor(SAND)
-            .frame(width: 54, height: 44).contentShape(Rectangle()).onTapGesture(perform: action)
-    }
-}
-
-// THE ENGINE (v6). Marko, 13.10.2026: "there must also be options for which engine to use. Now we can add the original
-// Speechify engine to talk with me". The choice lives in MANTRA_VOICE (~/.voice/voice.json) and is changed only
-// through its API (API.md): GET /voices for the list and the current one, POST /current to change it. Beatrice is
-// the Speechify voice (paid); CLONE is one of the cloned voices. The app never starts the voice: off, it says so.
-let VOICE_API = "http://127.0.0.1:8837"
-
-final class Engine: ObservableObject {
-    @Published var up = false
-    @Published var engine = ""          // "clone" or "beatrice"
-    @Published var voice = ""
-    @Published var voices: [String] = []
-    @Published var busy = false
-    private var timer: Timer?
-    init() {
-        refresh()
-        timer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in self?.refresh() }
-    }
-    func refresh() {
-        var r = URLRequest(url: URL(string: VOICE_API + "/voices")!); r.timeoutInterval = 2
-        URLSession.shared.dataTask(with: r) { d, _, _ in
-            let j = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }
-            DispatchQueue.main.async {
-                guard let j = j else { self.up = false; return }
-                self.up = true
-                let cur = j["current"] as? [String: Any] ?? [:]
-                self.engine = cur["engine"] as? String ?? ""
-                self.voice = cur["voice"] as? String ?? ""
-                self.voices = (j["voices"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }
-            }
-        }.resume()
-    }
-    func post(_ path: String, _ body: [String: Any], then: (() -> Void)? = nil) {
-        var r = URLRequest(url: URL(string: VOICE_API + path)!)
-        r.httpMethod = "POST"; r.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        r.httpBody = try? JSONSerialization.data(withJSONObject: body)
-        busy = true
-        URLSession.shared.dataTask(with: r) { _, _, _ in
-            DispatchQueue.main.async { self.busy = false; self.refresh(); then?() }
-        }.resume()
-    }
-    func use(engine e: String, voice v: String? = nil) {
-        var b: [String: Any] = ["engine": e]; if let v = v { b["voice"] = v }
-        engine = e; if let v = v { voice = v }            // the window answers at once; refresh() confirms
-        post("/current", b)
-    }
-    func hear() { post("/speak", ["text": "Marko, this is how I sound now.", "here": true, "user": true]) }
-}
 
 // THE SWITCH (v20, from Voice of Claude v6, 8.10.2026: "make [a Swift app] ... in which I can easily turn on and off the
 // engine"). The engine is three processes: voiced.py (the HTTP API on :8837), ears.py (Whisper) and clone.py (the cloned
@@ -253,59 +125,14 @@ func sh(_ cmd: String) -> (Int32, String) {
 }
 func alive(_ pattern: String) -> Bool { sh("/usr/bin/pgrep -f '\(pattern)' >/dev/null").0 == 0 }
 
-struct Part: Identifiable { let id: String; let what: String; let pattern: String }
+struct Part { let id: String; let what: String; let pattern: String }
 let PARTS = [
     Part(id: "SPEAKING SERVER", what: "the door every app talks to, 127.0.0.1:8837", pattern: "^/[^ ]*python3[.0-9]* /[^ ]*/MANTRA_VOICE/voiced[.]py"),
     Part(id: "LISTENING", what: "Whisper, speech to text; wakes when asked", pattern: "^/[^ ]*python3[.0-9]* /[^ ]*/MANTRA_VOICE/ears[.]py serve"),
     Part(id: "CLONED VOICE", what: "the voice model on the Mac; wakes when asked", pattern: "^/[^ ]*python3[.0-9]* /[^ ]*/MANTRA_VOICE/clone[.]py serve"),
 ]
 
-final class Switch: ObservableObject {
-    @Published var up: [String: Bool] = [:]
-    @Published var busy: String? = nil          // "STARTING" / "STOPPING" while the switch works
-    private var timer: Timer?
-    private let q = DispatchQueue(label: "switch")
-    var on: Bool { up[PARTS[0].id] ?? false }   // the engine is on when its server answers
-    init() {
-        look()
-        timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in self?.look() }
-    }
-    // v62 (Marko, 17.11.2026: 62 readings piled up): CLEAR QUEUE (N) beside ON / OFF, N = GET /speaking `queue`, polled with look().
-    // A click posts /speak/queue/clear (the reading now playing is left alone) and shows "Cleared N" for 2.5 s.
-    @Published var queueLabel = "Clear queue"
-    @Published var queueCount = "(0)"
-    private var clearedUntil = Date.distantPast
-    private func call(_ path: String, post: Bool) -> [String: Any]? {
-        var r = URLRequest(url: URL(string: VOICE_URL + path)!, timeoutInterval: 2)
-        if post { r.httpMethod = "POST"; r.httpBody = Data("{}".utf8); r.setValue("application/json", forHTTPHeaderField: "Content-Type") }
-        var out: [String: Any]?; let sem = DispatchSemaphore(value: 0)
-        URLSession.shared.dataTask(with: r) { d, _, _ in out = d.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] }; sem.signal() }.resume()
-        _ = sem.wait(timeout: .now() + 2.5)
-        return out
-    }
-    func clearQueue() {
-        q.async {
-            let n = self.call("/speak/queue/clear", post: true)?["cleared"] as? Int
-            DispatchQueue.main.async {
-                self.queueLabel = n.map { "Cleared \($0)" } ?? "Not cleared"
-                self.clearedUntil = Date().addingTimeInterval(2.5)
-            }
-        }
-    }
-    func look() {
-        q.async {
-            var u: [String: Bool] = [:]
-            for p in PARTS { u[p.id] = alive(p.pattern) }
-            let n = (u[PARTS[0].id] ?? false) ? (self.call("/speaking", post: false)?["queue"] as? Int ?? 0) : 0
-            DispatchQueue.main.async {
-                self.up = u
-                QUEUE_N = n; self.queueCount = queueText()
-                if Date() >= self.clearedUntil { self.queueLabel = n > 0 ? "Clear queue (\(n))" : "Clear queue" }
-            }
-        }
-    }
-    func start() { busy = "STARTING"; q.async { Switch.startNow(); DispatchQueue.main.async { self.busy = nil; self.look() } } }
-    func stop() { busy = "STOPPING"; q.async { Switch.stopNow(); DispatchQueue.main.async { self.busy = nil; self.look() } } }
+enum Switch {
     static func startNow() {
         let uid = getuid()
         sh("launchctl enable gui/\(uid)/\(AGENT)")
@@ -340,8 +167,8 @@ final class GlobalVoice: ObservableObject {
         ((try? String(contentsOfFile: path, encoding: .utf8)) ?? "on").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() != "off"
     }
     func read() { let v = GlobalVoice.fileOn(); if v != on { on = v } }
-    func toggle() {
-        let v = !on
+    func toggle() { set(!on) }
+    func set(_ v: Bool) {
         try? FileManager.default.createDirectory(atPath: (GlobalVoice.path as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
         try? ((v ? "on" : "off") + "\n").write(toFile: GlobalVoice.path, atomically: true, encoding: .utf8)
         on = v
@@ -350,399 +177,6 @@ final class GlobalVoice: ObservableObject {
             r.httpMethod = "POST"; r.httpBody = Data("{\"clear\": true}".utf8); r.setValue("application/json", forHTTPHeaderField: "Content-Type")
             URLSession.shared.dataTask(with: r) { _, _, _ in }.resume()
         }
-    }
-}
-
-struct GlobalSwitchButton: View {
-    @ObservedObject var g: GlobalVoice
-    var body: some View {
-        let label = g.on ? "VOICE ENGINE ON" : "VOICE ENGINE OFF"
-        Text(label)
-            .font(.system(size: 22, weight: .bold, design: .monospaced))
-            .lineLimit(1).minimumScaleFactor(0.6)
-            .foregroundColor(g.on ? INK : GREY)
-            .frame(maxWidth: .infinity, minHeight: 56)
-            .background(RoundedRectangle(cornerRadius: 12).fill(g.on ? ORANGE : Color.white.opacity(0.08)))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(g.on ? ORANGE : GREY.opacity(0.5), lineWidth: 1))
-            .contentShape(Rectangle()).onTapGesture { g.toggle() }
-            .axButton(label, id: "voice-engine-switch", value: g.on ? "on" : "off") { g.toggle() }
-    }
-}
-
-// The first row (v20): ON OFF · VOICE ENGINE · TOP ✕, then the three parts. ON / OFF start and stop the engine itself.
-struct SwitchRow: View {
-    @ObservedObject var sw: Switch
-    var header = true         // v49: false = only the three parts (the ENGINE tab)
-    var parts = true          // v49: the first row stays above the tabs; the three parts live in the ENGINE tab
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if header { HStack(spacing: 0) {
-                if let b = sw.busy {
-                    Text(b).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(AMBER).padding(.horizontal, 6)
-                } else {
-                    Word(text: "ON", on: sw.on) { if !sw.on { sw.start() } }
-                        .axButton("Voice engine on", id: "engine-on", value: sw.on ? "on" : "off") { if sw.busy == nil && !sw.on { sw.start() } }
-                    Word(text: "OFF", on: false) { if sw.on { sw.stop() } }
-                        .axButton("Voice engine off", id: "engine-off", value: sw.on ? "on" : "off") { if sw.busy == nil && sw.on { sw.stop() } }
-                }
-                Text("SERVER").font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundColor(SAND).padding(.leading, 12)
-                Text(sw.queueLabel).font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundColor(SAND)
-                    .padding(.horizontal, 10).padding(.vertical, 5).background(Capsule().fill(Color.white.opacity(0.12)))
-                    .padding(.leading, 14).contentShape(Rectangle()).onTapGesture { sw.clearQueue() }
-                    .axButton("Clear queue", id: "clear-queue", value: sw.queueLabel) { sw.clearQueue() }
-                Spacer()
-                TopWord()
-                CloseX()
-                Text(sw.queueCount).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(SAND).padding(.leading, 6)
-            } }
-            if parts { ForEach(PARTS) { p in
-                let u = sw.up[p.id] ?? false
-                HStack(spacing: 10) {
-                    Circle().fill(u ? ORANGE : GREY).frame(width: 8, height: 8)
-                    Text(p.id).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(u ? ORANGE : GREY).frame(width: 128, alignment: .leading)
-                    Text(p.what).font(.system(size: 11)).foregroundColor(SAND.opacity(0.7)).lineLimit(1)
-                    Spacer()
-                    Text(u ? "RUNNING" : "STOPPED").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(u ? ORANGE : GREY)
-                }
-            } }
-        }
-    }
-}
-
-// v46 (14.11.2026) SPEAKS ON. Marko: "I want to see all the Voice Engine available ... next to each engine, there will be a
-// speaker icon. If I enable that speaker icon, you are speaking to that engine from this computer. Also in the list is
-// local computer ... so I can also disable the local computer not to be used in the speaking of anything." The list and
-// its speakers live in ~/.voice/outputs.json, written only by voiceout (VOICE_ENGINE_ANDROID/mac/voiceout.py), read by
-// langsay, phonesay and voiced.py's /speak. THIS MAC first, then every phone with Voice Engine Android (an adb scan when
-// the window opens and every 20 s while it is open). Each speaker is an AX button `speaker-<id>`.
-let VOICEOUT = HOME + "/Developer/VOICE_ENGINE_ANDROID/mac/voiceout.py"
-
-struct Output: Identifiable, Equatable { let id: String; let name: String; let on: Bool; let up: Bool; let addrs: [String] }
-
-final class Outputs: ObservableObject {
-    @Published var list: [Output] = []
-    @Published var busy: String? = nil
-    private var timer: Timer?
-    private let q = DispatchQueue(label: "outputs")
-    init() {
-        run("list"); run("scan")
-        timer = Timer.scheduledTimer(withTimeInterval: 20, repeats: true) { [weak self] _ in self?.run("scan") }
-    }
-    func run(_ args: String, id: String? = nil) {
-        q.async {
-            let (_, out) = sh("'\(PYTHON)' '\(VOICEOUT)' \(args) --json 2>/dev/null")
-            let rows = (try? JSONSerialization.jsonObject(with: Data(out.utf8)) as? [[String: Any]]) ?? nil
-            DispatchQueue.main.async {
-                if let rows = rows {
-                    self.list = rows.map { Output(id: $0["id"] as? String ?? "", name: $0["name"] as? String ?? "",
-                                                  on: $0["on"] as? Bool ?? false, up: $0["up"] as? Bool ?? false,
-                                                  addrs: $0["addrs"] as? [String] ?? []) }
-                }
-                if id != nil { self.busy = nil }
-            }
-        }
-    }
-    func toggle(_ o: Output) {
-        guard busy == nil else { return }
-        busy = o.id
-        // the speaker answers at once; voiceout confirms
-        list = list.map { $0.id == o.id ? Output(id: o.id, name: o.name, on: !o.on, up: o.up, addrs: o.addrs) : $0 }
-        run("\(o.on ? "off" : "on") '\(o.id)'", id: o.id)
-    }
-}
-
-struct SpeakersRow: View {
-    @ObservedObject var o: Outputs
-    var heard: String {
-        let on = o.list.filter { $0.on }.map { $0.name }
-        return on.isEmpty ? "NOWHERE, SILENT" : on.joined(separator: " + ")
-    }
-    var body: some View {
-        Row(name: "SPEAKS ON", value: heard) {
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(o.list) { d in
-                    HStack(spacing: 10) {
-                        Image(systemName: d.on ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                            .font(.system(size: 17, weight: .bold)).foregroundColor(d.on ? ORANGE : GREY)
-                            .frame(width: 34, height: 28).contentShape(Rectangle())
-                            .onTapGesture { o.toggle(d) }
-                            .axButton("Speaker \(d.name)", id: "speaker-\(d.id)", value: d.on ? "on" : "off") { o.toggle(d) }
-                            .help(d.on ? "On: the voice speaks here. Click to switch it off." : "Off: nothing is spoken here. Click to switch it on.")
-                        Text(d.name).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(d.on ? SAND : GREY)
-                            .frame(width: 170, alignment: .leading)
-                        Circle().fill(d.up ? ORANGE : GREY).frame(width: 7, height: 7)
-                        Text(d.id == "mac" ? "THIS COMPUTER'S SPEAKERS" : d.up ? "VOICE ENGINE ANSWERS" : "NOT REACHED NOW")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(d.up ? ORANGE : GREY)
-                        Spacer()
-                        if o.busy == d.id { Text("…").foregroundColor(AMBER) }
-                    }
-                }
-                if o.list.isEmpty {
-                    Text("Looking for the Voice Engines…").font(.system(size: 11, design: .monospaced)).foregroundColor(GREY)
-                }
-            }
-        }
-    }
-}
-
-// v65: the duck's one setting (Duck.swift). Marko asked for it on; OFF leaves every other sound as it is while she speaks.
-struct DuckRow: View {
-    @State var on = OtherSound.enabled
-    var body: some View {
-        Row(name: "LOWER OTHER SOUND WHILE SHE SPEAKS", value: on ? "ON, 20 dB DOWN" : "OFF") {
-            HStack {
-                Word(text: "ON", on: on) { set(true) }.axButton("Lower other sound on", id: "duck-on", value: on ? "on" : "off") { set(true) }
-                Word(text: "OFF", on: false) { set(false) }.axButton("Lower other sound off", id: "duck-off", value: on ? "off" : "on") { set(false) }
-                Spacer()
-            }
-        }
-    }
-    func set(_ v: Bool) { OtherSound.enabled = v; on = v }
-}
-
-// v13 (19.10.2026). Marko: "in that window at the top voice engine on off so I can turn it off": OFF stops the reading
-// now (/speak/stop) and is kept in subtitle.json as `voice: false`, which the Stop hook subtitle_answer.py obeys, so no
-// answer is read until ON. The voice server itself keeps running (this app never starts or stops it).
-struct EngineRow: View {
-    @ObservedObject var e: Engine
-    var body: some View {
-        // v20: which voice speaks; the switch above starts and stops the engine itself
-        Row(name: "WHICH VOICE SPEAKS", value: !e.up ? "ENGINE OFF" : engineName(e.engine, e.voice)) {
-            HStack(spacing: 0) {
-                Word(text: "SPEECHIFY", on: e.up && e.engine == "beatrice") { e.use(engine: "beatrice") }
-                Text("|").font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(AMBER)
-                Word(text: "CLONED VOICE ON THE MAC", on: e.up && e.engine == "clone") { e.use(engine: "clone", voice: e.voice.isEmpty ? e.voices.first : e.voice) }
-                Spacer()
-                if e.up { Word(text: e.busy ? "…" : "HEAR IT", on: false) { e.hear() } }
-            }
-            if !e.up {
-                Text("The engine is off: ON above starts it.")
-                    .font(.system(size: 11, design: .monospaced)).foregroundColor(GREY)
-            } else if e.engine == "clone" {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 0) {
-                        ForEach(e.voices, id: \.self) { v in
-                            Word(text: v.uppercased(), on: e.voice == v) { e.use(engine: "clone", voice: v) }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// v14 (19.10.2026). Marko: "please unify the position of the close button on every application. It's far upper right
-// corner. There is X to close the dialog in every dialog, same." The ✕ closes the window; the app stays on.
-struct CloseX: View {
-    var body: some View {
-        Image(systemName: "xmark").font(.system(size: 15, weight: .bold)).foregroundColor(GREY)
-            .frame(width: 30, height: 30).contentShape(Rectangle())
-            .onTapGesture { (NSApp.delegate as? Delegate)?.window?.performClose(nil) }
-            .axButton("Close window", id: "close") { (NSApp.delegate as? Delegate)?.window?.performClose(nil) }
-            .help("Close")
-    }
-}
-
-// v19 (31.10.2026): TOP, orange = the settings window stays above every other window; remembered in "onTop"
-struct TopWord: View {
-    @AppStorage("onTop") private var onTop = false
-    var body: some View {
-        Word(text: "TOP", on: onTop) { onTop.toggle(); TopWord.float(onTop) }
-            .axButton("Top", id: "top", value: onTop ? "on" : "off") { onTop.toggle(); TopWord.float(onTop) }
-            .help("Always on top: orange, the window stays above every other window")
-            .onAppear { DispatchQueue.main.async { TopWord.float(onTop) } }
-    }
-    static func float(_ on: Bool) {
-        for w in NSApp.windows where w.title.hasPrefix("Voice Engine") { w.level = on ? .floating : .normal }
-    }
-}
-
-// every control an Accessibility button (MANTRA_MANIFEST swift-apps.md, "Accessibility built in")
-extension View {
-    func axButton(_ label: String, id: String, value: String? = nil, _ action: @escaping () -> Void) -> some View {
-        accessibilityElement(children: .ignore)
-            .accessibilityLabel(label)
-            .accessibilityIdentifier(id)
-            .accessibilityValue(value ?? "")
-            .accessibilityAddTraits(.isButton)
-            .accessibilityAction(.default, action)
-    }
-}
-
-let TABS = ["ENGINE", "SPEAKERS", "VOICE", "SUBTITLES", "BACKGROUND"]
-
-struct Settings: View {
-    @ObservedObject var m: Model
-    @StateObject var engine = Engine()
-    @StateObject var sw = Switch()
-    @StateObject var outputs = Outputs()
-    @StateObject var gv = GlobalVoice.shared
-    @AppStorage("tab") var tab = "ENGINE"
-    var body: some View {
-        // v47 (14.11.2026): the rows scroll inside a window no taller than the screen; v46's SPEAKS ON made the content taller
-        // than the BenQ and the window was cut at the top (the switch and the speakers were above the screen's edge)
-        ScrollView(.vertical, showsIndicators: true) { content }
-            .frame(minWidth: 560, idealWidth: 560, minHeight: 360, idealHeight: 760)
-            .background(INK)
-            .preferredColorScheme(.dark)
-    }
-    // v49 (14.11.2026, Marko: "change this user interface into tabs because there are too many things on the screen"): the
-    // v72 (Marko, 17.12.2026: "an update button so it restarts itself and then gets updated. We don't need to do
-    // this work"): one press checks, downloads and the app restarts itself into the new version. Its own subview:
-    // inline in the big VStack the Swift type-checker timed out (run 50073851095).
-    private var versionRow: some View {
-        HStack(spacing: 12) {
-            Spacer()
-            Button(action: { Updater.updateNow() }) {
-                Text("UPDATE").font(.system(size: 11, weight: .bold, design: .monospaced))
-                    .foregroundColor(colour("#e8a07a"))
-            }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("update")
-            .accessibilityLabel("UPDATE")
-            .help("Check for a new version; the app restarts itself into it")
-            Text("v\(VERSION)").font(.system(size: 11, design: .monospaced)).foregroundColor(GREY)
-        }
-    }
-
-    // first row stays; under it one tab at a time, the last one remembered (UserDefaults "tab"). Tabs are AX buttons tab-<name>.
-    var content: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            GlobalSwitchButton(g: gv)
-            SwitchRow(sw: sw, parts: false)
-            HStack(spacing: 4) {
-                ForEach(TABS, id: \.self) { t in
-                    Text(t).font(.system(size: 12, weight: .bold, design: .monospaced))
-                        .foregroundColor(tab == t ? INK : GREY)
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(RoundedRectangle(cornerRadius: 5).fill(tab == t ? AMBER : Color.clear))
-                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(tab == t ? AMBER : GREY.opacity(0.4), lineWidth: 1))
-                        .contentShape(Rectangle()).onTapGesture { tab = t }
-                        .axButton("Tab \(t)", id: "tab-\(t.lowercased())", value: tab == t ? "on" : "off") { tab = t }
-                }
-                Spacer()
-            }
-            Divider().overlay(GREY.opacity(0.35))
-            switch tab {
-            case "SPEAKERS": SpeakersRow(o: outputs); DuckRow()
-            case "VOICE": EngineRow(e: engine)
-            case "SUBTITLES":
-                VStack(alignment: .leading, spacing: 18) {
-                    // v20: SUBTITLES, the words written on the screens while the voice speaks
-                    Row(name: "SUBTITLES", value: m.s.subtitles ? "SHOWN WHILE THE VOICE SPEAKS" : "OFF, VOICE ONLY") {
-                        HStack {
-                            Word(text: "ON", on: m.s.subtitles) { m.s.subtitles = true }
-                            Word(text: "OFF", on: false) { m.s.subtitles = false }
-                            Spacer()
-                            Word(text: "SHOW A TEST SUBTITLE", on: false) { Model.preview() }
-                        }
-                    }
-                    // the subtitle as it will look, small
-                    ZStack {
-                        Rectangle().fill(Color(white: m.s.grey / 100).opacity(m.s.band / 100))
-                        (Text("Marko, this is how I ").foregroundColor(colour(m.s.colour))
-                         + Text("will").foregroundColor(colour(m.s.word))
-                         + Text(" be written.").foregroundColor(colour(m.s.colour)))
-                            .font(.custom("Helvetica Neue", size: 22).weight(m.s.bold ? .bold : .regular))
-                    }
-                    .frame(height: 64)
-                    .background(LinearGradient(colors: [Color(white: 0.35), Color(white: 0.08)], startPoint: .topLeading, endPoint: .bottomTrailing))
-
-                    Row(name: "LETTER SIZE", value: String(format: "%.1f %% of the screen height", m.s.size)) {
-                        HStack {
-                            BigKey(text: "−") { m.s.size = max(2, m.s.size - 0.5) }
-                            Slider(value: $m.s.size, in: 2...14, step: 0.5)
-                            BigKey(text: "+") { m.s.size = min(14, m.s.size + 0.5) }
-                        }
-                    }
-                    Row(name: "LETTER COLOUR", value: SWATCHES.first { $0.1 == m.s.colour }?.0 ?? m.s.colour) {
-                        HStack(spacing: 10) {
-                            ForEach(SWATCHES, id: \.1) { sw in
-                                Circle().fill(colour(sw.1)).frame(width: 26, height: 26)
-                                    .overlay(Circle().stroke(m.s.colour == sw.1 ? ORANGE : Color.clear, lineWidth: 3).padding(-4))
-                                    .onTapGesture { m.s.colour = sw.1 }
-                            }
-                            Spacer()
-                            Word(text: "BOLD", on: m.s.bold) { m.s.bold.toggle() }
-                        }.padding(.vertical, 4)
-                    }
-                    Row(name: "COLOUR OF THE WORD BEING SPOKEN", value: WORD_SWATCHES.first { $0.1 == m.s.word }?.0 ?? m.s.word) {
-                        Swatches(list: WORD_SWATCHES, value: $m.s.word)
-                    }
-                    Row(name: "MARKER BEHIND THE SPOKEN WORD", value: BG_SWATCHES.first { $0.1 == m.s.wordbg }?.0 ?? m.s.wordbg) {
-                        Swatches(list: BG_SWATCHES, value: $m.s.wordbg)
-                    }
-                    Row(name: "SPOKEN WORD LIT EARLIER / LATER", value: String(format: "%+.0f ms", m.s.offset)) {
-                        Slider(value: $m.s.offset, in: -400...400, step: 10)
-                    }
-                    Row(name: "SUBTITLE STAYS AFTER THE VOICE STOPS", value: lingerName(m.s.linger)) {
-                        HStack {
-                            ForEach([2.0, 30.0, 120.0, 600.0], id: \.self) { v in      // v68: FOREVER gone (a band that never goes is ALWAYS ON below)
-                                Word(text: lingerName(v), on: m.s.linger == v) { m.s.linger = v }
-                            }
-                        }
-                    }
-                    Row(name: "ALWAYS ON (THE LAST SENTENCE STAYS ON SCREEN)", value: m.s.alwaysOn ? "ON" : "OFF, IT FADES AFTER THE TIME ABOVE") {
-                        HStack {
-                            Word(text: "ON", on: m.s.alwaysOn) { m.s.alwaysOn = true }
-                            Word(text: "OFF", on: false) { m.s.alwaysOn = false }
-                        }
-                    }
-                    Row(name: "SCREEN: BENQ, WHOLE WIDTH", value: m.s.benq ? "BENQ (BUILT-IN IF UNPLUGGED), WHOLE WIDTH" : "OFF, THE CARD YOU DRAGGED") {
-                        HStack {
-                            Word(text: "BENQ", on: m.s.benq) { m.s.benq = true }
-                            Word(text: "OFF", on: false) { m.s.benq = false }
-                        }
-                    }
-                }
-            case "BACKGROUND":
-                VStack(alignment: .leading, spacing: 18) {
-                    Row(name: "COLUMN WIDTH (TEXT AND KEYS)", value: String(format: "%.1f %% of the screen", m.s.column)) {
-                        HStack(spacing: 8) {
-                            Text("NARROW").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(GREY)
-                            Slider(value: $m.s.column, in: 20...100, step: 0.1)
-                            Text("WIDE").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(GREY)
-                        }
-                    }
-                    Row(name: "BACKGROUND BEHIND THE SUBTITLE", value: m.s.band < 1 ? "NONE" : String(format: "%.0f %% solid", m.s.band)) {
-                        HStack(spacing: 8) {
-                            Text("CLEAR").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(GREY)
-                            Slider(value: $m.s.band, in: 0...100, step: 1)
-                            Text("SOLID").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(GREY)
-                        }
-                    }
-                    Row(name: "BACKGROUND SHADE", value: String(format: "%.0f %% light", m.s.grey)) {
-                        HStack(spacing: 8) {
-                            Text("DARK").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(GREY)
-                            Slider(value: $m.s.grey, in: 0...60, step: 1)
-                            Text("LIGHT").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(GREY)
-                        }
-                    }
-                    Row(name: "BACKGROUND ON THE MAIN SCREEN", value: m.s.bandmain ? "ON" : "OFF, LETTERS ONLY THERE") {
-                        HStack {
-                            Word(text: "ON", on: m.s.bandmain) { m.s.bandmain = true }
-                            Word(text: "OFF", on: false) { m.s.bandmain = false }
-                        }
-                    }
-                    Row(name: "WHERE ON THE SCREEN", value: SubPos.load() != nil ? "WHERE YOU DRAGGED IT" : m.s.position.uppercased()) {
-                        HStack {
-                            ForEach(["top", "middle", "bottom"], id: \.self) { p in
-                                // v20: a click places it there, also after a drag (the drag kept `ypos`, which won over this choice)
-                                Word(text: p.uppercased(), on: SubPos.load() == nil && m.s.position == p) { for k in ["subCX", "subCY", "subDisplay"] { UserDefaults.standard.removeObject(forKey: k) }; m.s.ypos = -1; m.s.position = p; SubtitleEngine.shared.rebuild() }
-                            }
-                            Spacer()
-                        }
-                    }
-                }
-            default: SwitchRow(sw: sw, header: false)   // ENGINE: the three parts of the engine
-            }
-            Spacer(minLength: 0)
-            versionRow
-        }
-        .padding(24)
-        .frame(minWidth: 560, maxWidth: .infinity)
-        .background(INK)
-        .tint(AMBER)
     }
 }
 
@@ -832,7 +266,6 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--said"), i + 1 < a.count { return a[i + 1] }
         return ""
     }()
-    var model: Model?
     var window: NSWindow?
     func applicationDidFinishLaunching(_ n: Notification) {
         if replying { open(NSHostingController(rootView: Reply(said: said)), "Answer Claude (Mantra)"); return }
@@ -841,6 +274,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--test-subtitle") { SubtitleEngine.shared.test(i + 1 < a.count ? a[i + 1] : "Marko, this is a test of the subtitle.", 8); return }
         Updater.checkAtStart()                  // v50: asks to update at start (MANTRA_MANIFEST kits/mac-updater)
+        Api.shared.start()                      // v80: the API door, 127.0.0.1:8987
         VoiceLetter.shared.start()              // v76: first of our items, so it stands to the right of ▶ ■ SUB
         Owner.shared.begin()                    // v31: this app IS the engine: the voice comes and goes with it
         OtherSound.shared.start()               // v65: the other sound goes down while she speaks (Duck.swift)
@@ -854,11 +288,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
         guard !replying else { return }
         MenuControls.shared.removeAll()
     }
-    func openSettings() {
-        if model == nil { model = Model() }
-        if let w = window { w.makeKeyAndOrderFront(nil); NSApp.activate(ignoringOtherApps: true); return }
-        open(NSHostingController(rootView: Settings(m: model!)), "Voice Engine (Mantra)")
-    }
+    /// v80: the settings are the mini web page under the V (the star's click, the Dock, Finder, the band's gear come here)
+    func openSettings() { VoicePage.shared.open() }
     func open<V: View>(_ vc: NSHostingController<V>, _ title: String) {
         let w = NSWindow(contentViewController: vc)
         w.title = title; w.styleMask = [.titled, .closable, .miniaturizable, .resizable]; w.isReleasedWhenClosed = false
