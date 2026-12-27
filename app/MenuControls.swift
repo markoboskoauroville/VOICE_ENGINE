@@ -76,10 +76,10 @@ final class MenuControls: NSObject {
         stopItem = s; playItem = p
         HoverCard.attach(to: s) { [weak self] in
             guard let self else { return HoverCard.Content(name: "Voice Engine (Mantra)", what: "", state: "") }
-            return self.card("The cloned voice reads answers aloud (Speechify, Marko's clone)", "SPEAKING", .systemGreen, self.engineLines() + ["Click: stop the reading"]) }
+            return self.card("The cloned voice reads answers aloud (Speechify, Marko's clone)", "SPEAKING", NSColor(srgbRed: 0xE9 / 255, green: 0x85 / 255, blue: 0x3B / 255, alpha: 1), self.engineLines() + ["Click: stop the reading"]) }
         HoverCard.attach(to: p) { [weak self] in
             guard let self else { return HoverCard.Content(name: "Voice Engine (Mantra)", what: "", state: "") }
-            return self.card("The cloned voice reads answers aloud (Speechify, Marko's clone)", self.paused ? "PAUSED" : "SPEAKING", self.paused ? .systemOrange : .systemGreen, self.engineLines() + ["Click: " + (self.paused ? "play on" : "pause")]) }
+            return self.card("The cloned voice reads answers aloud (Speechify, Marko's clone)", self.paused ? "PAUSED" : "SPEAKING", self.paused ? NSColor(srgbRed: 0x7A / 255, green: 0x80 / 255, blue: 0x87 / 255, alpha: 1) : NSColor(srgbRed: 0xE9 / 255, green: 0x85 / 255, blue: 0x3B / 255, alpha: 1), self.engineLines() + ["Click: " + (self.paused ? "play on" : "pause")]) }
         paint()
     }
 

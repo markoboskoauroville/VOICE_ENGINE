@@ -24,15 +24,15 @@ import SwiftUI
 import AppKit
 
 // v19 (31.10.2026, Marko: "Each needs to have the same user interface elements. On, off and top. Please build it in
-// every application."): TOP on the settings window's ON / OFF row before the ✕, green = the window stays above every
+// every application."): TOP on the settings window's ON / OFF row before the ✕, orange = the window stays above every
 // other window (NSWindow.level .floating), kept in UserDefaults "onTop" and applied when the window opens; TOP and ✕
 // are Accessibility buttons `top`, `close`. ON / OFF themselves are left as they were. Answer Claude (Mantra) got its
 // own first row: ON OFF · ANSWER CLAUDE · TOP ✕ (reply/main.swift).
 // v74 (23.12.2026, VE1): the app ending (a quit event, STOP on the band, an update, its own relaunch) never stops the
 // voice server; only the OFF switch (Switch.stop), `--off` and `voicectl stop` do. Test: tests/test_quit_keeps_server.py
-// v76 (27.12.2026, VV1): the letter V in the menu bar, green = voice on, white = off, a click switches (VoiceLetter.swift).
+// v76 (27.12.2026, VV1): the letter V in the menu bar, green = voice on, white = off (v77: orange / gray), a click switches (VoiceLetter.swift).
 // Test: tests/test_letter_v.py (VE_STATE_FILE and VE_VOICE_URL point a test copy at its own switch file and server).
-let VERSION = 76
+let VERSION = 77
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -91,8 +91,8 @@ struct SubtitleSettings: Codable, Equatable {
     }
 }
 
-// the CAMERA language: words, green on, grey off, amber the value
-let GREEN = Color(red: 0x33/255, green: 0xD1/255, blue: 0x7A/255)
+// the CAMERA language: words, orange on, grey off, amber the value
+let ORANGE = Color(red: 0xE9/255, green: 0x85/255, blue: 0x3B/255)   // v77: on = the kit's copper #e9853b, off = GREY
 let GREY = Color(red: 0x7A/255, green: 0x80/255, blue: 0x87/255)
 let AMBER = Color(red: 0xE8/255, green: 0xA3/255, blue: 0x3D/255)
 let INK = Color(red: 0x0B/255, green: 0x0D/255, blue: 0x10/255)
@@ -135,7 +135,7 @@ final class Model: ObservableObject {
 struct Word: View {
     let text: String; let on: Bool; let action: () -> Void
     var body: some View {
-        Text(text).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(on ? GREEN : GREY)
+        Text(text).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(on ? ORANGE : GREY)
             .padding(.horizontal, 6).padding(.vertical, 4).contentShape(Rectangle()).onTapGesture(perform: action)
     }
 }
@@ -164,7 +164,7 @@ struct Swatches: View {
                     else { Circle().fill(colour(sw.1)) }
                 }
                 .frame(width: 26, height: 26)
-                .overlay(Circle().stroke(value == sw.1 ? GREEN : Color.clear, lineWidth: 3).padding(-4))
+                .overlay(Circle().stroke(value == sw.1 ? ORANGE : Color.clear, lineWidth: 3).padding(-4))
                 .onTapGesture { value = sw.1 }
             }
         }.padding(.vertical, 4)
@@ -359,8 +359,8 @@ struct GlobalSwitchButton: View {
             .lineLimit(1).minimumScaleFactor(0.6)
             .foregroundColor(g.on ? INK : GREY)
             .frame(maxWidth: .infinity, minHeight: 56)
-            .background(RoundedRectangle(cornerRadius: 12).fill(g.on ? GREEN : Color.white.opacity(0.08)))
-            .overlay(RoundedRectangle(cornerRadius: 12).stroke(g.on ? GREEN : GREY.opacity(0.5), lineWidth: 1))
+            .background(RoundedRectangle(cornerRadius: 12).fill(g.on ? ORANGE : Color.white.opacity(0.08)))
+            .overlay(RoundedRectangle(cornerRadius: 12).stroke(g.on ? ORANGE : GREY.opacity(0.5), lineWidth: 1))
             .contentShape(Rectangle()).onTapGesture { g.toggle() }
             .axButton(label, id: "voice-engine-switch", value: g.on ? "on" : "off") { g.toggle() }
     }
@@ -379,7 +379,7 @@ struct SwitchRow: View {
                 } else {
                     Word(text: "ON", on: sw.on) { if !sw.on { sw.start() } }
                         .axButton("Voice engine on", id: "engine-on", value: sw.on ? "on" : "off") { if sw.busy == nil && !sw.on { sw.start() } }
-                    Word(text: "OFF", on: !sw.on) { if sw.on { sw.stop() } }
+                    Word(text: "OFF", on: false) { if sw.on { sw.stop() } }
                         .axButton("Voice engine off", id: "engine-off", value: sw.on ? "on" : "off") { if sw.busy == nil && sw.on { sw.stop() } }
                 }
                 Text("SERVER").font(.system(size: 15, weight: .bold, design: .monospaced)).foregroundColor(SAND).padding(.leading, 12)
@@ -395,11 +395,11 @@ struct SwitchRow: View {
             if parts { ForEach(PARTS) { p in
                 let u = sw.up[p.id] ?? false
                 HStack(spacing: 10) {
-                    Circle().fill(u ? GREEN : GREY).frame(width: 8, height: 8)
-                    Text(p.id).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(u ? GREEN : GREY).frame(width: 128, alignment: .leading)
+                    Circle().fill(u ? ORANGE : GREY).frame(width: 8, height: 8)
+                    Text(p.id).font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(u ? ORANGE : GREY).frame(width: 128, alignment: .leading)
                     Text(p.what).font(.system(size: 11)).foregroundColor(SAND.opacity(0.7)).lineLimit(1)
                     Spacer()
-                    Text(u ? "RUNNING" : "STOPPED").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(u ? GREEN : GREY)
+                    Text(u ? "RUNNING" : "STOPPED").font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(u ? ORANGE : GREY)
                 }
             } }
         }
@@ -460,16 +460,16 @@ struct SpeakersRow: View {
                 ForEach(o.list) { d in
                     HStack(spacing: 10) {
                         Image(systemName: d.on ? "speaker.wave.2.fill" : "speaker.slash.fill")
-                            .font(.system(size: 17, weight: .bold)).foregroundColor(d.on ? GREEN : GREY)
+                            .font(.system(size: 17, weight: .bold)).foregroundColor(d.on ? ORANGE : GREY)
                             .frame(width: 34, height: 28).contentShape(Rectangle())
                             .onTapGesture { o.toggle(d) }
                             .axButton("Speaker \(d.name)", id: "speaker-\(d.id)", value: d.on ? "on" : "off") { o.toggle(d) }
                             .help(d.on ? "On: the voice speaks here. Click to switch it off." : "Off: nothing is spoken here. Click to switch it on.")
                         Text(d.name).font(.system(size: 13, weight: .bold, design: .monospaced)).foregroundColor(d.on ? SAND : GREY)
                             .frame(width: 170, alignment: .leading)
-                        Circle().fill(d.up ? GREEN : GREY).frame(width: 7, height: 7)
+                        Circle().fill(d.up ? ORANGE : GREY).frame(width: 7, height: 7)
                         Text(d.id == "mac" ? "THIS COMPUTER'S SPEAKERS" : d.up ? "VOICE ENGINE ANSWERS" : "NOT REACHED NOW")
-                            .font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(d.up ? GREEN : GREY)
+                            .font(.system(size: 10, weight: .bold, design: .monospaced)).foregroundColor(d.up ? ORANGE : GREY)
                         Spacer()
                         if o.busy == d.id { Text("…").foregroundColor(AMBER) }
                     }
@@ -489,7 +489,7 @@ struct DuckRow: View {
         Row(name: "LOWER OTHER SOUND WHILE SHE SPEAKS", value: on ? "ON, 20 dB DOWN" : "OFF") {
             HStack {
                 Word(text: "ON", on: on) { set(true) }.axButton("Lower other sound on", id: "duck-on", value: on ? "on" : "off") { set(true) }
-                Word(text: "OFF", on: !on) { set(false) }.axButton("Lower other sound off", id: "duck-off", value: on ? "off" : "on") { set(false) }
+                Word(text: "OFF", on: false) { set(false) }.axButton("Lower other sound off", id: "duck-off", value: on ? "off" : "on") { set(false) }
                 Spacer()
             }
         }
@@ -540,13 +540,13 @@ struct CloseX: View {
     }
 }
 
-// v19 (31.10.2026): TOP, green = the settings window stays above every other window; remembered in "onTop"
+// v19 (31.10.2026): TOP, orange = the settings window stays above every other window; remembered in "onTop"
 struct TopWord: View {
     @AppStorage("onTop") private var onTop = false
     var body: some View {
         Word(text: "TOP", on: onTop) { onTop.toggle(); TopWord.float(onTop) }
             .axButton("Top", id: "top", value: onTop ? "on" : "off") { onTop.toggle(); TopWord.float(onTop) }
-            .help("Always on top: green, the window stays above every other window")
+            .help("Always on top: orange, the window stays above every other window")
             .onAppear { DispatchQueue.main.async { TopWord.float(onTop) } }
     }
     static func float(_ on: Bool) {
@@ -629,7 +629,7 @@ struct Settings: View {
                     Row(name: "SUBTITLES", value: m.s.subtitles ? "SHOWN WHILE THE VOICE SPEAKS" : "OFF, VOICE ONLY") {
                         HStack {
                             Word(text: "ON", on: m.s.subtitles) { m.s.subtitles = true }
-                            Word(text: "OFF", on: !m.s.subtitles) { m.s.subtitles = false }
+                            Word(text: "OFF", on: false) { m.s.subtitles = false }
                             Spacer()
                             Word(text: "SHOW A TEST SUBTITLE", on: false) { Model.preview() }
                         }
@@ -656,7 +656,7 @@ struct Settings: View {
                         HStack(spacing: 10) {
                             ForEach(SWATCHES, id: \.1) { sw in
                                 Circle().fill(colour(sw.1)).frame(width: 26, height: 26)
-                                    .overlay(Circle().stroke(m.s.colour == sw.1 ? GREEN : Color.clear, lineWidth: 3).padding(-4))
+                                    .overlay(Circle().stroke(m.s.colour == sw.1 ? ORANGE : Color.clear, lineWidth: 3).padding(-4))
                                     .onTapGesture { m.s.colour = sw.1 }
                             }
                             Spacer()
@@ -682,13 +682,13 @@ struct Settings: View {
                     Row(name: "ALWAYS ON (THE LAST SENTENCE STAYS ON SCREEN)", value: m.s.alwaysOn ? "ON" : "OFF, IT FADES AFTER THE TIME ABOVE") {
                         HStack {
                             Word(text: "ON", on: m.s.alwaysOn) { m.s.alwaysOn = true }
-                            Word(text: "OFF", on: !m.s.alwaysOn) { m.s.alwaysOn = false }
+                            Word(text: "OFF", on: false) { m.s.alwaysOn = false }
                         }
                     }
                     Row(name: "SCREEN: BENQ, WHOLE WIDTH", value: m.s.benq ? "BENQ (BUILT-IN IF UNPLUGGED), WHOLE WIDTH" : "OFF, THE CARD YOU DRAGGED") {
                         HStack {
                             Word(text: "BENQ", on: m.s.benq) { m.s.benq = true }
-                            Word(text: "OFF", on: !m.s.benq) { m.s.benq = false }
+                            Word(text: "OFF", on: false) { m.s.benq = false }
                         }
                     }
                 }
@@ -718,7 +718,7 @@ struct Settings: View {
                     Row(name: "BACKGROUND ON THE MAIN SCREEN", value: m.s.bandmain ? "ON" : "OFF, LETTERS ONLY THERE") {
                         HStack {
                             Word(text: "ON", on: m.s.bandmain) { m.s.bandmain = true }
-                            Word(text: "OFF", on: !m.s.bandmain) { m.s.bandmain = false }
+                            Word(text: "OFF", on: false) { m.s.bandmain = false }
                         }
                     }
                     Row(name: "WHERE ON THE SCREEN", value: SubPos.load() != nil ? "WHERE YOU DRAGGED IT" : m.s.position.uppercased()) {
@@ -798,7 +798,7 @@ struct Reply: View {
             HStack {
                 Text("ENTER sends · ESC closes").font(.system(size: 11, design: .monospaced)).foregroundColor(GREY)
                 Spacer()
-                Text("SEND").font(.system(size: 14, weight: .bold, design: .monospaced)).foregroundColor(GREEN).onTapGesture { send() }
+                Text("SEND").font(.system(size: 14, weight: .bold, design: .monospaced)).foregroundColor(ORANGE).onTapGesture { send() }
             }
         }
         .padding(20).frame(width: 760).background(INK).preferredColorScheme(.dark)

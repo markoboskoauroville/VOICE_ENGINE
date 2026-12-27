@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""VV1 (27.12.2026): the letter V in the menu bar (AX `voice-letter`): green = the voice is ON, white = OFF; one click switches.
+"""VV1 (27.12.2026): the letter V in the menu bar (AX `voice-letter`): orange #e9853b = the voice is ON, gray #7A8087 = OFF; one click switches.
 Runs its OWN copy of the app (VE_APP=/path/to.app, default the installed one) with the switch file in a temp folder
 (VE_STATE_FILE) and a stand-in voice server (VE_VOICE_URL), so Marko's switch and his voice are never touched; at the end
 it proves his file is the same, byte and time. Plays nothing, opens no window. About 15 s. exit 0 = green.
 VE_SHOTS=/folder keeps the pictures of the V (only that item's own small window, never the screen).
 guard run --estimate 25 --spotlight "Voice Engine" -- python3 tests/test_letter_v.py"""
-import json, os, subprocess, sys, tempfile, threading, time
+import collections, json, os, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import Quartz
-from AppKit import NSBitmapImageRep, NSColorSpace, NSWorkspace
+from AppKit import NSBitmapImageRep, NSColor, NSWorkspace
 from ApplicationServices import (AXUIElementCopyAttributeValue, AXUIElementCreateApplication, AXUIElementPerformAction,
                                  AXValueGetValue, kAXValueCGPointType)
 
@@ -18,6 +18,7 @@ TMP = tempfile.mkdtemp(prefix='voice_v_')
 FILE = TMP + '/.mantra/voice_engine_state'        # `voiceengine` with HOME=TMP uses this same file
 SHOTS = os.environ.get('VE_SHOTS', TMP)
 posts = []
+ORANGE, GRAY = (233, 133, 59), (122, 128, 135)
 
 
 class Stub(BaseHTTPRequestHandler):
@@ -78,20 +79,24 @@ def colour(pid, name):
     px = []
     for y in range(H):
         for x in range(W):
-            c = rep.colorAtX_y_(x, y).colorUsingColorSpace_(NSColorSpace.sRGBColorSpace())
+            c = rep.colorAtX_y_(x, y)     # raw values, in the capture's own space (the screen's profile)
             if c.alphaComponent() > 0.95:
                 px.append((x, y, round(c.redComponent() * 255), round(c.greenComponent() * 255), round(c.blueComponent() * 255)))
-    green = [p for p in px if p[3] > 180 and p[2] < 110 and p[4] < 170]
-    white = [p for p in px if min(p[2:]) > 235]
-    hit = green if len(green) > len(white) else white
-    assert len(hit) > 15, f'no letter in the picture {out} ({W}x{H}, green {len(green)}, white {len(white)})'
+
+    def there(rgb):     # an sRGB colour as that screen holds it (converting back from the screen's profile is 8 off)
+        c = NSColor.colorWithSRGBRed_green_blue_alpha_(*[v / 255 for v in rgb], 1).colorUsingColorSpace_(rep.colorSpace())
+        return tuple(round(v * 255) for v in (c.redComponent(), c.greenComponent(), c.blueComponent()))
+    orange = [p for p in px if p[2] > 180 and 90 < p[3] < 180 and p[4] < 110]
+    gray = [p for p in px if 90 < p[2] < 170 and max(p[2:]) - min(p[2:]) < 30]
+    hit = orange if len(orange) > len(gray) else gray
+    assert len(hit) > 15, f'no orange or gray letter in the picture {out} ({W}x{H}, orange {len(orange)}, gray {len(gray)})'
     xs, ys = [p[0] for p in hit], [p[1] for p in hit]
     assert min(xs) > 0 and max(xs) < W - 1 and min(ys) > 0 and max(ys) < H - 1, f'the V is cropped in {out}'
-    print(f'  picture {out}: {W}x{H}, green {len(green)}, white {len(white)}, middle colour {hit[len(hit) // 2][2:]}')
-    if hit is green:
-        m = sorted(hit, key=lambda p: -p[3])[0][2:]
-        assert all(abs(a - b) <= 12 for a, b in zip(m, (0x33, 0xD1, 0x7A))), f'the green is {m}, not #33D17A'
-    return 'green' if hit is green else 'white'
+    m = collections.Counter(p[2:] for p in hit).most_common(1)[0][0]
+    name, want = ('orange', there(ORANGE)) if hit is orange else ('gray', there(GRAY))
+    print(f'  picture {out}: {W}x{H}, {name} {len(hit)} px, colour {m}')
+    assert all(abs(a - b) <= 6 for a, b in zip(m, want)), f'the {name} is {m}, not {want}'
+    return name
 
 
 def main():
@@ -107,14 +112,14 @@ def main():
         tip = lambda: attr(letter(p.pid), 'AXHelp')
         time.sleep(1); who = front()
         assert (val(), tip()) == ('off', 'Voice OFF'), (val(), tip())
-        assert colour(p.pid, 'off') == 'white', 'OFF is not white'
+        assert colour(p.pid, 'off') == 'gray', 'OFF is not gray'
         assert who != p.pid, 'the app took the focus at start'
 
         assert AXUIElementPerformAction(letter(p.pid), 'AXPress') == 0
         assert until(lambda: state() == 'on' and val() == 'on', 1) is not None, ('click 1', state(), val())
         time.sleep(0.4)
         assert tip() == 'Voice ON', tip()
-        assert colour(p.pid, 'on') == 'green', 'ON is not green'
+        assert colour(p.pid, 'on') == 'orange', 'ON is not orange'
         assert not posts, posts
 
         assert AXUIElementPerformAction(letter(p.pid), 'AXPress') == 0
@@ -129,7 +134,7 @@ def main():
         t = until(lambda: val() == 'on', 1)
         assert t is not None, 'the V did not follow `voiceengine toggle` within a second'
         time.sleep(0.4)
-        assert colour(p.pid, 'on_by_command') == 'green'
+        assert colour(p.pid, 'on_by_command') == 'orange'
         open(FILE, 'w').write('off\n')
         t2 = until(lambda: val() == 'off', 1)
         assert t2 is not None, 'the V did not follow the file to off within a second'

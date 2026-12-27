@@ -269,7 +269,7 @@ final class BandView: NSView {
         let pill = NSRect(x: srcRect.midX - w / 2, y: srcRect.minY, width: w, height: h)
         NSColor(white: 0, alpha: 0.55).setFill(); NSBezierPath(roundedRect: pill, xRadius: min(14, h / 2), yRadius: min(14, h / 2)).fill()
         NSColor(white: 1, alpha: 0.10).setStroke(); let o = NSBezierPath(roundedRect: pill.insetBy(dx: 0.5, dy: 0.5), xRadius: min(14, h / 2), yRadius: min(14, h / 2)); o.lineWidth = 1; o.stroke()
-        (live ? NSColor.systemGreen : NSColor(white: 0.45, alpha: 1)).setFill()
+        (live ? NSColor(srgbRed: 0xE9 / 255, green: 0x85 / 255, blue: 0x3B / 255, alpha: 1) : NSColor(white: 0.45, alpha: 1)).setFill()
         NSBezierPath(ovalIn: NSRect(x: pill.minX + 12, y: pill.midY - 3, width: 6, height: 6)).fill()
         s.draw(with: NSRect(x: pill.minX + 24, y: pill.minY + 5, width: pill.width - 36, height: bb.height), options: [.usesLineFragmentOrigin], attributes: at)
     }

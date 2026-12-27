@@ -8,7 +8,7 @@
 // v19 of the repo (31.10.2026, Marko: "Each needs to have the same user interface elements. On, off and top. Please
 // build it in every application."): the first row ON OFF · ANSWER CLAUDE · TOP ✕ (MANTRA_MANIFEST swift-apps.md, "The
 // first row of every app"). OFF quits as the ✕ does (the box is the whole app: nothing sent, the subtitle closed).
-// TOP green = the box above every window, the screenSaver+1 level of v5 (it opened under the subtitle); grey = a
+// TOP orange = the box above every window, the screenSaver+1 level of v5 (it opened under the subtitle); grey = a
 // normal window. Kept in UserDefaults "onTop", on by default so the box behaves as before. Accessibility ids off, top, close.
 import AppKit
 
@@ -21,7 +21,7 @@ let said: String = {
 let AMBER = NSColor(calibratedRed: 0.91, green: 0.64, blue: 0.24, alpha: 1)
 let SAND = NSColor(calibratedRed: 0.95, green: 0.87, blue: 0.71, alpha: 1)
 let GREY = NSColor(calibratedRed: 0.48, green: 0.50, blue: 0.53, alpha: 1)
-let GREEN = NSColor(calibratedRed: 0x33/255.0, green: 0xD1/255.0, blue: 0x7A/255.0, alpha: 1)
+let ORANGE = NSColor(srgbRed: 0xE9/255.0, green: 0x85/255.0, blue: 0x3B/255.0, alpha: 1)
 let ROWFONT = NSFont.monospacedSystemFont(ofSize: 12, weight: .bold)
 let ABOVE = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.screenSaverWindow)) + 1)
 
@@ -68,7 +68,7 @@ final class Box: NSPanel, NSTextViewDelegate {
         quote.frame = NSRect(x: 20, y: H - 104, width: W - 40, height: 56)
         v.addSubview(quote)
         // v19: the first row, ON OFF at the left, the name in the centre, TOP and the ✕ at the right
-        let on = rowWord("ON", GREEN, "on", "On", self, #selector(nothing))
+        let on = rowWord("ON", ORANGE, "on", "On", self, #selector(nothing))
         on.frame.origin = NSPoint(x: 20, y: H - 33); v.addSubview(on)
         let off = rowWord("OFF", GREY, "off", "Off", self, #selector(offPressed))
         off.frame.origin = NSPoint(x: on.frame.maxX + 10, y: H - 33); v.addSubview(off)
@@ -134,9 +134,9 @@ final class Box: NSPanel, NSTextViewDelegate {
         paintTop()
     }
     func paintTop() {
-        top.attributedTitle = NSAttributedString(string: "TOP", attributes: [.font: ROWFONT, .foregroundColor: onTop ? GREEN : GREY])
+        top.attributedTitle = NSAttributedString(string: "TOP", attributes: [.font: ROWFONT, .foregroundColor: onTop ? ORANGE : GREY])
         top.setAccessibilityValue(onTop ? "on" : "off")
-        top.toolTip = "Always on top: green, the box stays above every other window"
+        top.toolTip = "Always on top: orange, the box stays above every other window"
     }
 }
 

@@ -1,5 +1,8 @@
 # LESSONS
 
+**27.12.2026, v77.** A window capture is tagged with the screen's profile (BenQ LCD); converting it back to sRGB came out 8 off
+(122,128,135 read as 130,136,143). Convert the EXPECTED colour into the capture's space and compare raw values.
+
 **26.12.2026, v75.** His word on the band click changed while the work ran (stop and stay, then vanish and stop): read the
 mailbox before editing. A click test that must prove the reading ended needs a reading that is surely still on at the
 click (4 sentences) and a second one queued, and listens to /speaking in a thread from the click on. Wait for silence

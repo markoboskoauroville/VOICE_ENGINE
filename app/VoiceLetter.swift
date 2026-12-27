@@ -3,7 +3,7 @@ import Combine
 
 // v76 (27.12.2026), Marko: "a simple icon which represents the voice engine in my menu bar. It will be only letter V, and I
 // can switch on/off quickly voice engine. So you know, are you talking to me or are you not talking to me? Simple."
-// Only the letter V: GREEN = the voice is on, white = off. One click = the VOICE ENGINE button of the window: the same
+// Only the letter V: v77: ORANGE #e9853b = the voice is on, GRAY #7A8087 = off. One click = the VOICE ENGINE button of the window: the same
 // GlobalVoice.shared, so the same file and, for off, the same stop and emptied queue. It stands as long as the app runs.
 final class VoiceLetter: NSObject {
     static let shared = VoiceLetter()
@@ -22,7 +22,9 @@ final class VoiceLetter: NSObject {
 
     // the glyph in a fixed 18x18 box, so the bar can never crop it (the lesson of v70)
     private func face(_ on: Bool) -> NSImage {
-        let colour = on ? NSColor(srgbRed: 0x33 / 255, green: 0xD1 / 255, blue: 0x7A / 255, alpha: 1) : NSColor.white   // #33D17A in sRGB (nscolour() is calibrated: it came out bluer)
+        // v77 (27.12.2026): on = the kit's copper, off = the app's gray (dark bar 4.1:1, light bar 3.4:1); sRGB (nscolour() is calibrated)
+        let colour = on ? NSColor(srgbRed: 0xE9 / 255, green: 0x85 / 255, blue: 0x3B / 255, alpha: 1)
+                        : NSColor(srgbRed: 0x7A / 255, green: 0x80 / 255, blue: 0x87 / 255, alpha: 1)
         let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { r in
             let v = NSAttributedString(string: "V", attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .bold), .foregroundColor: colour])
             let z = v.size()
