@@ -17,6 +17,8 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
 - **The letter V** (AX `voice-letter`, `app/VoiceLetter.swift`) is the ONE standing menu-bar item: copper #e9853b = voice on, gray
   #7A8087 = off. v80: a press opens / closes the MINI WEB PAGE under it (`app/VoicePage.swift`, `web/index.html`) and switches nothing.
   ▶ ■ SUB come only while a reading plays. Not a login item (his word 27.12.2026).
+- **The cloned voices for other machines** (28.12.2026): MANTRA_VOICE `lanapi.py`, port 8836 on the Wi-Fi and Tailscale addresses, only
+  `GET /v1/voices` and `POST /v1/audio/speech` (Speechify's shape), `Authorization: Bearer` key; MANTRA_VOICE API.md, test `tests/test_lan_api.py`.
 - **The API door** 127.0.0.1:8987 (v80, `app/Api.swift`, API.md in the repo): `GET /state`, `POST /on /off /toggle /replay /set /target
   /queue/clear /page /update /quit`. The page uses only this. A new setting = one line in `Api.all`. Test: `tests/test_door.py` (silent).
 - **Targets**: `POST /target {"id":"nothing","on":true}`; ids mac, pixel1 (not set up), pixel7, nothing; unreachable = 409 with the reason.
