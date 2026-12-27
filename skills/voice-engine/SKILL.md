@@ -19,7 +19,7 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
   `"user": true` when the audio is gone; a reading that is on stops first (synchronous /speak/stop); a second
   click stops the repeat; a copper stop square while it plays; dimmed before anything was read. While a reading
   is on, ▶ ■ SUB stand to its left (MenuControls). It never takes focus.
-- **The letter V** (AX `voice-letter`, `app/VoiceLetter.swift`, v76): green = voice on, white = off, one click switches (the
+- **The letter V** (AX `voice-letter`, `app/VoiceLetter.swift`, v76): copper #e9853b = voice on, gray #7A8087 = off (v77; all on/off signs), one click switches (the
   same `GlobalVoice.shared` as the window's button). It stands while the app runs. Not a login item (his word 27.12.2026).
 - **Marko's "reply to the last talk" = REPLAY the audio**, never an answer box (v69/v70 built Answer Claude and
   were wrong; he: "I'm not at my room, you say something, I didn't hear you, I come and press this arrow").
@@ -43,6 +43,7 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
 - Committed a `tests/__pycache__/*.pyc` once; .gitignore now covers it.
 
 ## Run log
+- 27.12.2026: v77 (on = copper, off = gray), built here, released, installed; test_letter_v PASS.
 - 27.12.2026: v76 (the letter V), built here, released, installed by appinstall; test_letter_v PASS.
 - 26.12.2026: v75 (band click = vanish + stop), first local build, installed by appinstall; test_band --clicks/--keys,
   replay arrow and quit-keeps-server PASS.
