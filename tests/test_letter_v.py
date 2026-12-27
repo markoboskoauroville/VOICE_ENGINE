@@ -2,9 +2,14 @@
 """VV1 (27.12.2026): the letter V in the menu bar (AX `voice-letter`): orange #e9853b = the voice is ON, gray #7A8087 = OFF; one click switches.
 Runs its OWN copy of the app (VE_APP=/path/to.app, default the installed one) with the switch file in a temp folder
 (VE_STATE_FILE) and a stand-in voice server (VE_VOICE_URL), so Marko's switch and his voice are never touched; at the end
-it proves his file is the same, byte and time. Plays nothing, opens no window. About 15 s. exit 0 = green.
+it proves his file is the same, byte and time. Plays nothing. About 30 s. exit 0 = green.
+`--clicks`: only the real mouse, through the Macro Recorder, on the V of the MacBook's display: V, V again, then elsewhere
+(27.12.2026: not green yet, the Recorder's click reached the V's place and the V did not take it; cause open).
+VV3 (v78): the V is the ONLY menu-bar item (the replay arrow is gone); a press switches AND opens a drop-down under it (AX
+`voice-menu-state`, `replay-last`); a second press switches back and leaves it open; Replay with the switch off sends one
+reading ("user": true) of the newest talk and leaves the switch off; the drop-down goes by itself.
 VE_SHOTS=/folder keeps the pictures of the V (only that item's own small window, never the screen).
-guard run --estimate 25 --spotlight "Voice Engine" -- python3 tests/test_letter_v.py"""
+guard run --estimate 45 --spotlight "Voice Engine" -- python3 tests/test_letter_v.py"""
 import collections, json, os, subprocess, sys, tempfile, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import Quartz
@@ -17,14 +22,17 @@ HIS = os.path.expanduser('~/.mantra/voice_engine_state')
 TMP = tempfile.mkdtemp(prefix='voice_v_')
 FILE = TMP + '/.mantra/voice_engine_state'        # `voiceengine` with HOME=TMP uses this same file
 SHOTS = os.environ.get('VE_SHOTS', TMP)
-posts = []
+LAST = TMP + '/last'                                # stands for ~/.voice_engine/last (VE_LAST_DIR)
+posts, speaking = [], []
 ORANGE, GRAY = (233, 133, 59), (122, 128, 135)
 
 
 class Stub(BaseHTTPRequestHandler):
     def _ok(self):
+        if self.path == '/speak': speaking.append(1)
+        if self.path == '/speak/stop': speaking.clear()
         self.send_response(200); self.send_header('Content-Type', 'application/json'); self.end_headers()
-        self.wfile.write(b'{"on": false, "state": "idle"}')
+        self.wfile.write(json.dumps({'on': bool(speaking), 'state': 'speaking' if speaking else 'idle'}).encode())
     do_GET = _ok
     def do_POST(self):
         posts.append((self.path, self.rfile.read(int(self.headers.get('Content-Length') or 0)).decode())); self._ok()
@@ -50,7 +58,80 @@ def find(el, ident, depth=0):
     return None
 
 
-def letter(pid): return find(attr(AXUIElementCreateApplication(pid), 'AXExtrasMenuBar'), 'voice-letter')
+def bar(pid): return attr(AXUIElementCreateApplication(pid), 'AXExtrasMenuBar')
+def letter(pid): return find(bar(pid), 'voice-letter')
+def items(pid): return [attr(c, 'AXIdentifier') for c in attr(bar(pid), 'AXChildren') or []]
+
+
+def inmenu(pid, ident):
+    """an element of the drop-down (a window of the app), None while it is closed"""
+    for w in attr(AXUIElementCreateApplication(pid), 'AXWindows') or []:
+        hit = find(w, ident)
+        if hit is not None: return hit
+    return None
+
+
+def talk(n, text):
+    os.makedirs(LAST, exist_ok=True)
+    json.dump({'text': text, 'clips': []}, open(f'{LAST}/{n}.json', 'w'))
+
+
+def built_in():
+    n = Quartz.CGGetActiveDisplayList(9, None, None)[1]
+    d = next(x for x in n if Quartz.CGDisplayIsBuiltin(x))
+    return Quartz.CGDisplayBounds(d)
+
+
+def clicks(pid, val):
+    """real clicks: the V switches and opens, the V again switches back and stays open, a click elsewhere closes and switches nothing"""
+    import AppKit
+    home = built_in(); x0, y0, w0 = home.origin.x, home.origin.y, home.size.width
+    vs = [w['kCGWindowBounds'] for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0)
+          if w['kCGWindowOwnerPID'] == pid and w.get('kCGWindowLayer') == 25 and x0 <= w['kCGWindowBounds']['X'] < x0 + w0]
+    assert len(vs) == 1, f'{len(vs)} V on the built-in display'
+    v = vs[0]
+    AppKit.NSApplication.sharedApplication().setActivationPolicy_(AppKit.NSApplicationActivationPolicyAccessory)
+    top = AppKit.NSScreen.screens()[0].frame().size.height       # my own window takes the click elsewhere, nothing of his does
+    sh = AppKit.NSPanel.alloc().initWithContentRect_styleMask_backing_defer_(((x0 + 600, top - y0 - 600), (200, 120)),
+         AppKit.NSWindowStyleMaskNonactivatingPanel, AppKit.NSBackingStoreBuffered, False)
+    sh.setLevel_(AppKit.NSStatusWindowLevel); sh.setHidesOnDeactivate_(False); sh.setReleasedWhenClosed_(False)
+    sh.setBackgroundColor_(NSColor.darkGrayColor()); sh.orderFrontRegardless()
+
+    def click(x, y):
+        r = subprocess.run(['macro', 'do', 'CoordMode "Mouse", "Screen"\nClick %d, %d' % (x, y)], capture_output=True, text=True, timeout=60)
+        assert r.returncode == 0, r.stdout + r.stderr
+        AppKit.NSRunLoop.currentRunLoop().runUntilDate_(AppKit.NSDate.dateWithTimeIntervalSinceNow_(0.3))
+    on_v = (v['X'] + v['Width'] / 2, v['Y'] + v['Height'] / 2)
+    shown = lambda: inmenu(pid, 'replay-last') is not None
+
+    def under():      # what a click there meets: the windows from the front, the pointer
+        m = Quartz.CGEventGetLocation(Quartz.CGEventCreate(None))
+        return (round(m.x), round(m.y)), dict(v), [(w.get('kCGWindowOwnerName'), w['kCGWindowOwnerPID'] == pid, w['kCGWindowLayer'], w['kCGWindowBounds']['Width'])
+            for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0)
+            if w['kCGWindowBounds']['X'] <= on_v[0] < w['kCGWindowBounds']['X'] + w['kCGWindowBounds']['Width']
+            and w['kCGWindowBounds']['Y'] <= on_v[1] < w['kCGWindowBounds']['Y'] + w['kCGWindowBounds']['Height']][:6]
+    click(*on_v)
+    assert until(lambda: val() == 'on' and shown(), 2) is not None, ('real click 1', val(), shown(), under())
+    shoot_menu(pid, 'clicked')
+    click(*on_v)
+    assert until(lambda: val() == 'off', 2) is not None and shown(), ('real click 2', val(), shown())
+    click(x0 + 700, y0 + 540)
+    assert until(lambda: not shown(), 2) is not None, 'a click elsewhere left the drop-down open'
+    assert (val(), state()) == ('off', 'off')
+    print('real clicks: V on + open, V off + still open, elsewhere: closed, the switch untouched')
+
+
+def shoot_menu(pid, name):
+    """the picture of the drop-down's own window, and that it hangs right under the menu bar"""
+    ws = [w for w in Quartz.CGWindowListCopyWindowInfo(Quartz.kCGWindowListOptionOnScreenOnly, 0)
+          if w['kCGWindowOwnerPID'] == pid and w['kCGWindowBounds']['Width'] > 150 and w['kCGWindowBounds']['Height'] < 200]
+    assert len(ws) == 1, f'{len(ws)} drop-down windows'
+    b, home = ws[0]['kCGWindowBounds'], built_in()
+    assert home.origin.x <= b['X'] and b['X'] + b['Width'] <= home.origin.x + home.size.width, f'not on the built-in display: {dict(b)}'
+    assert b['Y'] - home.origin.y < 60, f'not under the menu bar: {dict(b)}'
+    out = f'{SHOTS}/menu_{name}.png'
+    subprocess.run(['screencapture', '-x', '-o', '-l', str(ws[0]['kCGWindowNumber']), out], check=True)
+    print('  drop-down', dict(ws[0]['kCGWindowBounds']), out)
 def state():
     try: return open(FILE).read().strip()
     except OSError: return None
@@ -101,19 +182,23 @@ def colour(pid, name):
 
 def main():
     mine = his()
+    talk(1, 'An older talk.')
     os.makedirs(os.path.dirname(FILE)); open(FILE, 'w').write('off\n')
     srv = ThreadingHTTPServer(('127.0.0.1', 0), Stub)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     p = subprocess.Popen([APP + '/Contents/MacOS/VoiceEngine', '--login'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                         env=dict(os.environ, VE_STATE_FILE=FILE, VE_VOICE_URL=f'http://127.0.0.1:{srv.server_port}'))
+                         env=dict(os.environ, VE_STATE_FILE=FILE, VE_LAST_DIR=LAST, VE_VOICE_URL=f'http://127.0.0.1:{srv.server_port}'))
     try:
         assert until(lambda: letter(p.pid) is not None, 8) is not None, 'no letter V (AX voice-letter) in the menu bar'
         val = lambda: attr(letter(p.pid), 'AXValue')
         tip = lambda: attr(letter(p.pid), 'AXHelp')
-        time.sleep(1); who = front()
+        time.sleep(2.5); who = front()        # the first polls are over: every item that comes has come
+        assert items(p.pid) == ['voice-letter'], ('not ONE menu-bar item', items(p.pid))
+        assert inmenu(p.pid, 'replay-last') is None, 'the drop-down is open before any press'
         assert (val(), tip()) == ('off', 'Voice OFF'), (val(), tip())
         assert colour(p.pid, 'off') == 'gray', 'OFF is not gray'
         assert who != p.pid, 'the app took the focus at start'
+        if '--clicks' in sys.argv: clicks(p.pid, val); return
 
         assert AXUIElementPerformAction(letter(p.pid), 'AXPress') == 0
         assert until(lambda: state() == 'on' and val() == 'on', 1) is not None, ('click 1', state(), val())
@@ -121,12 +206,33 @@ def main():
         assert tip() == 'Voice ON', tip()
         assert colour(p.pid, 'on') == 'orange', 'ON is not orange'
         assert not posts, posts
+        word = lambda: attr(inmenu(p.pid, 'voice-menu-state'), 'AXValue') if inmenu(p.pid, 'voice-menu-state') else None
+        assert until(lambda: word() == 'Voice is on', 2) is not None, ('the drop-down after click 1', word())
+        assert attr(inmenu(p.pid, 'replay-last'), 'AXTitle') == 'Replay the last talk'
+        shoot_menu(p.pid, 'on')
 
         assert AXUIElementPerformAction(letter(p.pid), 'AXPress') == 0
         assert until(lambda: state() == 'off' and val() == 'off', 1) is not None, ('click 2', state(), val())
         assert until(lambda: posts, 2) is not None, 'OFF did not stop the reading'
         assert posts[0][0] == '/speak/stop' and json.loads(posts[0][1]) == {'clear': True}, posts
         print('click: off -> on -> off, file and colour; OFF sent', posts[0])
+        assert until(lambda: word() == 'Voice is off', 1) is not None, ('the drop-down after click 2', word())
+        time.sleep(0.3); shoot_menu(p.pid, 'off')
+
+        posts.clear(); time.sleep(0.05); talk(2, 'The newest talk.')      # arrived after the app had read the older one
+        assert AXUIElementPerformAction(inmenu(p.pid, 'replay-last'), 'AXPress') == 0
+        assert until(lambda: any(a == '/speak' for a, _ in posts), 3) is not None, ('Replay sent no reading', posts)
+        said = json.loads([b for a, b in posts if a == '/speak'][0])
+        assert said.get('user') is True and said.get('text') == 'The newest talk.', said
+        assert state() == 'off', 'Replay switched the voice on'
+        assert until(lambda: attr(inmenu(p.pid, 'replay-last'), 'AXTitle') == 'Stop the replay', 2) is not None
+        posts.clear()
+        assert AXUIElementPerformAction(inmenu(p.pid, 'replay-last'), 'AXPress') == 0
+        assert until(lambda: any(a == '/speak/stop' for a, _ in posts), 2) is not None, 'Stop the replay sent no stop'
+        t = until(lambda: inmenu(p.pid, 'replay-last') is None, 14)
+        assert t is not None, 'the drop-down never closed by itself'
+        assert state() == 'off' and front() == who
+        print('Replay from OFF: the newest talk, the switch stays off; the drop-down closed by itself after %.1f s' % t)
 
         r = subprocess.run([os.path.expanduser('~/.local/bin/voiceengine'), 'toggle'], env=dict(os.environ, HOME=TMP),
                            capture_output=True, text=True)

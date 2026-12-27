@@ -139,3 +139,9 @@ Sessions must be silent whether the app runs or not, so the state is `~/.mantra/
 - VE_STATE_FILE and VE_VOICE_URL (environment) point a second copy of the app at a temp switch file and a stand-in server; `voiceengine` with HOME=<temp> uses the same temp file. No saving and restoring of Marko's live state.
 - nscolour("#hex") is calibrated RGB: #33D17A measured (51,213,148) on screen. For an exact colour use NSColor(srgbRed:...), measured (46,209,130) on the BenQ.
 - A status item is found in AX under the app's AXExtrasMenuBar; its picture: `screencapture -l <window id>` of its own layer-25 window (wincap only takes layer 0).
+
+## 27.12.2026 (v78): a drop-down whose opening press is also a switch
+- An NSMenu swallows the next click on its own status item, and AXPress on it blocks until it closes. When that next press must act, use a non-activating panel with a global and a local mouse-down monitor, and let the local one leave the item's own window alone.
+- `record ?? newest()` cached the first record for the app's whole life, so Replay repeated an old talk. A "last" thing is read at the press. The old test read one text only and never saw it: a test of "the last" needs two.
+- "His hand wins" over a state file: compare inode and mtime of the file you wrote, not its word; off and on again is a press too.
+- Never send `Click "Down"` and `Click "Up"` as separate Macro steps: the Recorder can stop between them and leave the button down.

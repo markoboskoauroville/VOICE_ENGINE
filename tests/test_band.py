@@ -5,14 +5,14 @@ captures ONLY the band's window (screencapture -l) while it plays and after the 
 Run: python3 tests/test_band.py [--shots DIR]
 v73 (22.12.2026, Marko: "If I click anywhere outside the buttons, it should be closed immediately"): --clicks makes real
 clicks through Macro Recorder. v75 (26.12.2026): empty places on the band: the band is gone within 100 ms AND the reading and its
-queue end within 2 s, the app and the replay arrow live; no Answer Claude opens. Every button: it does its work and the band stays (HIDE and STOP
+queue end within 2 s, the app and the letter V live; no Answer Claude opens. Every button: it does its work and the band stays (HIDE and STOP
 take it away: that is their work; STOP quits the app, so it is last and the app is opened again) with --keys, a second run:
 the guard holds 90 s at most. A window of the test
 lies under the band, so a click that falls through never touches anything of Marko's.
 Run (each): guard run --estimate 70 --spotlight "Voice Engine" -- python3 tests/test_band.py --clicks|--keys [--shots DIR]"""
 import functools, json, os, subprocess, sys, threading, time, urllib.request
 import Quartz
-from test_replay_arrow import arrow_element
+from test_letter_v import letter
 
 print = functools.partial(print, flush=True)      # a stopped run still shows how far it came
 
@@ -192,7 +192,7 @@ def clicks(shots, spots_on, keys_on):
             assert (gone - down) * 1000 <= 100, 'click on %s: the band went only after %.0f ms' % (name, (gone - down) * 1000)
             assert off[0] and off[0] - down <= 2, 'click on %s: the reading is still on 2 s after the click; over it: %s' % (name, over)
             assert app_runs(), 'click on %s: the app is gone' % name
-            assert arrow_element() is not None, 'click on %s: the replay arrow is gone' % name
+            assert any(letter(int(q)) is not None for q in subprocess.run(['pgrep', '-x', 'VoiceEngine'], capture_output=True, text=True).stdout.split()), 'click on %s: the letter V is gone' % name
             assert had_answer or not answer_open(), 'click on %s opened Answer Claude' % name
             shot(shots, 'after_click.png')
             assert not band_windows(), 'click on %s: the band came back' % name

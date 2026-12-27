@@ -93,7 +93,7 @@ final class MenuControls: NSObject {
     }
 
     // v30: quitting the engine takes every item out
-    func removeAll() { remove(); ReplayArrow.shared.removeAll(); VoiceLetter.shared.remove() }
+    func removeAll() { remove(); VoiceLetter.shared.remove() }
 
     // v28: drawn in real colours. Until v27 "on" was a BLACK filled box (not a template, so the system did not tint it):
     // on the dark menu bar it vanished, the bug Marko saw ("If I press Subtitle, then this icon ... disappears").
@@ -142,7 +142,7 @@ final class MenuControls: NSObject {
 
     // every answer of GET /speaking (SubtitleEngine's poll)
     func heard(_ st: Speaking) {
-        ReplayArrow.shared.tick(st)       // v71: the copper REPLAY arrow when the voice has stopped
+        ReplayLast.shared.tick(st)        // the end of a replay
         if st.on || !(st.held ?? "").isEmpty {
             quiet = 0
             if Date().timeIntervalSince(clickedAt) > 1.5 { paused = st.paused ?? false }

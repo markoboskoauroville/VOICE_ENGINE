@@ -1,7 +1,7 @@
 ---
 name: voice-engine
 description: "Voice Engine (Mantra) menu-bar app and MANTRA_VOICE server :8837"
-triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE, server MANTRA_VOICE :8837). Use for ANY Voice Engine / copper replay arrow / repeat last message / UPDATE button / subtitle band / voice menu-bar task."
+triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE, server MANTRA_VOICE :8837). Use for ANY Voice Engine / letter V / replay last talk / voiceengine say / repeat last message / UPDATE button / subtitle band / voice menu-bar task."
 ---
 
 # Voice Engine (Mantra)
@@ -14,13 +14,15 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
   --latest` (whole numbers). The GitHub build workflow is switched off (26.12.2026).
 - **Install**: register it on the Download Monitor, then `appinstall markoboskoauroville/VOICE_ENGINE
   "Voice Engine (Mantra).app" vN` (ran unhindered for v75). The in-app UPDATE button (AX `update`) also works.
-- **The copper (#e8a07a) circular arrow** (AX `replay-last`, `app/ReplayArrow.swift`) stands ALL the time the app
-  runs (v72). One click REPEATS the last reading: saved clips via POST /speak, or the text re-read with
-  `"user": true` when the audio is gone; a reading that is on stops first (synchronous /speak/stop); a second
-  click stops the repeat; a copper stop square while it plays; dimmed before anything was read. While a reading
-  is on, ▶ ■ SUB stand to its left (MenuControls). It never takes focus.
-- **The letter V** (AX `voice-letter`, `app/VoiceLetter.swift`, v76): copper #e9853b = voice on, gray #7A8087 = off (v77; all on/off signs), one click switches (the
-  same `GlobalVoice.shared` as the window's button). It stands while the app runs. Not a login item (his word 27.12.2026).
+- **The letter V** (AX `voice-letter`, `app/VoiceLetter.swift`) is the ONE standing menu-bar item (v78; the replay arrow is gone):
+  copper #e9853b = voice on, gray #7A8087 = off. A press switches (`GlobalVoice.shared`) AND opens the drop-down
+  (`app/VoiceMenu.swift`: `voice-menu-state`, `replay-last`, `voice-menu-last`); a second press switches back and leaves it open;
+  it goes on a click elsewhere or by itself (8 s). ▶ ■ SUB come only while a reading plays. Not a login item (his word 27.12.2026).
+- **Replay the last talk** (`app/ReplayLast.swift`): the newest talk again (saved clips via POST /speak, or the text re-read with
+  `"user": true`), also with the switch off, which stays off; a reading that is on stops first; the line turns to Stop the replay.
+- **When Marko asks you to talk: `voiceengine say en "text"`** (or `hr`): off -> it switches on, speaks, waits for the END,
+  switches off; on -> speaks, stays on; his own press meanwhile wins. Never `voiceengine on` + langsay + `off` by hand.
+  Give it a long timeout or run it in the background: it returns when the reading has ended.
 - **Marko's "reply to the last talk" = REPLAY the audio**, never an answer box (v69/v70 built Answer Claude and
   were wrong; he: "I'm not at my room, you say something, I didn't hear you, I come and press this arrow").
   Nothing on the subtitle opens Answer Claude any more (v73).
@@ -32,10 +34,9 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
   into its own `private var ...: some View`; SwiftUI wants `Color` — the repo's `colour("#hex")`, not AppKit `nscolour`.
 - **GitHub macOS queue**: a queued run can be CANCELLED by capacity (zero steps); `gh run rerun <id>` and poll in
   background; a `gh run watch` that exits early is not a conclusion.
-- Tests, always under `guard run --estimate N --spotlight "Voice Engine" --`: `tests/test_replay_arrow.py`
-  (arrow during reading too, repeat, stop, stays), `tests/test_update_button.py` (button → newest-version alert),
-  `tests/test_letter_v.py` (the V, on its own copy of the switch),
-  `tests/test_band.py` (subtitle band; `--clicks` places, `--keys` buttons, each its own guard run). AX ids: `replay-last`, `update`, `sub`, `voice-engine-switch`.
+- Tests, always under `guard run --estimate N --spotlight "Voice Engine" --`: `tests/test_update_button.py` (button → newest-version alert),
+  `tests/test_letter_v.py` (the V, its drop-down, Replay, on its own copy of the switch), `tests/test_say.py` (`voiceengine say`, no guard),
+  `tests/test_band.py` (subtitle band; `--clicks` places, `--keys` buttons, each its own guard run). AX ids: `voice-letter`, `replay-last`, `update`, `sub`, `voice-engine-switch`.
 
 ## Mistakes already made
 - v69/v70: read "reply" as answer and opened Answer Claude; v70's raw symbol cropped; v71 hid the arrow during
@@ -43,6 +44,7 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
 - Committed a `tests/__pycache__/*.pyc` once; .gitignore now covers it.
 
 ## Run log
+- 27.12.2026: v78 (one item V with a drop-down, `voiceengine say`), built here, released, installed; test_letter_v and test_say PASS.
 - 27.12.2026: v77 (on = copper, off = gray), built here, released, installed; test_letter_v PASS.
 - 27.12.2026: v76 (the letter V), built here, released, installed by appinstall; test_letter_v PASS.
 - 26.12.2026: v75 (band click = vanish + stop), first local build, installed by appinstall; test_band --clicks/--keys,

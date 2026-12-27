@@ -2,15 +2,21 @@
 """voiceengine: the ONE global switch, VOICE ENGINE ON / OFF (Marko, 21.11.2026: "all session speaks or all sessions are quiet").
 
     voiceengine on | off | toggle | status [--json]
+    voiceengine say en|hr "text"        for Claude, when Marko asks it to talk (v78, 27.12.2026)
+
+say: Marko: "if I ask you to talk with me in voice and voice engine is off, you need to ... start this button, and then you can talk.
+When you finish, you switch it off. Be polite and bon ton." Off: it switches on, speaks (langsay), waits until the reading has
+ENDED, switches off. On: it speaks and leaves it on. If he touched the switch meanwhile, his hand wins. Two at once take turns.
 
 The state is the file ~/.mantra/voice_engine_state, one word, `on` or `off`; missing = on. The window of Voice Engine (Mantra)
 (its button at the top) reads and writes the same file, whether the app runs or not. Off: langsay, phonesay and MANTRA_VOICE
 POST /speak (unless the caller sends "user": true, an app reading aloud on Marko's own click) answer at once and play nothing;
 speech to text (/hear) is not touched. Switching off also stops the reading that plays now and empties the queue.
 """
-import json, os, sys, urllib.request
+import fcntl, json, os, signal, subprocess, sys, urllib.request
 
 FILE = os.path.expanduser("~/.mantra/voice_engine_state")
+URL = os.environ.get("VE_VOICE_URL", "http://127.0.0.1:8837")     # a test names its own server
 
 
 def state():
@@ -27,15 +33,48 @@ def set_state(v):
     os.replace(tmp, FILE)
     if v == "off":                       # what plays now stops at once; best effort, the engine may be down
         try:
-            req = urllib.request.Request("http://127.0.0.1:8837/speak/stop", data=b'{"clear": true}',
+            req = urllib.request.Request(URL + "/speak/stop", data=b'{"clear": true}',
                                          headers={"Content-Type": "application/json"}, method="POST")
             urllib.request.urlopen(req, timeout=2).read()
         except Exception:
             pass
 
 
+def stamp():
+    """which writing of the switch this is: every writer puts a new file in place, so any press shows, even off and on again"""
+    try:
+        s = os.stat(FILE)
+        return s.st_ino, s.st_mtime_ns
+    except OSError:
+        return None
+
+
+def say(a):
+    if len(a) < 2 or len(a) % 2 or any(l not in ("en", "hr") for l in a[::2]) or not all(t.strip() for t in a[1::2]):
+        sys.exit(__doc__)
+    os.makedirs(os.path.dirname(FILE), exist_ok=True)
+    for s in (signal.SIGTERM, signal.SIGHUP):               # ended from outside: still switched off below
+        signal.signal(s, lambda n, f: sys.exit(128 + n))
+    with open(FILE + ".say.lock", "w") as lock:             # the first to end must not silence the second
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        mine, p = None, None
+        try:
+            if state() == "off":
+                set_state("on")
+                mine = stamp()
+            p = subprocess.Popen([os.path.expanduser("~/.local/bin/langsay")] + a, env=dict(os.environ, LANGSAY_WAIT="1"))
+            return p.wait()
+        finally:
+            if p and p.poll() is None:
+                p.terminate()
+            if mine and stamp() == mine:
+                set_state("off")
+
+
 def main():
     a = sys.argv[1:]
+    if a[:1] == ["say"]:
+        sys.exit(say(a[1:]))
     cmd = a[0] if a else "status"
     if cmd == "toggle":
         cmd = "off" if state() == "on" else "on"

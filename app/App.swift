@@ -32,7 +32,9 @@ import AppKit
 // voice server; only the OFF switch (Switch.stop), `--off` and `voicectl stop` do. Test: tests/test_quit_keeps_server.py
 // v76 (27.12.2026, VV1): the letter V in the menu bar, green = voice on, white = off (v77: orange / gray), a click switches (VoiceLetter.swift).
 // Test: tests/test_letter_v.py (VE_STATE_FILE and VE_VOICE_URL point a test copy at its own switch file and server).
-let VERSION = 77
+// v78 (27.12.2026, VV3): one standing menu-bar item, the V: a press switches and opens a drop-down with Replay the last talk
+// (VoiceMenu.swift, ReplayLast.swift); `voiceengine say en|hr "text"`: on, speak to the end, off. Tests: test_letter_v.py, test_say.py.
+let VERSION = 78
 let APP_NAME = "Voice Engine (Mantra)"
 
 struct SubtitleSettings: Codable, Equatable {
@@ -838,7 +840,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         let a = CommandLine.arguments
         if let i = a.firstIndex(of: "--test-subtitle") { SubtitleEngine.shared.test(i + 1 < a.count ? a[i + 1] : "Marko, this is a test of the subtitle.", 8); return }
         Updater.checkAtStart()                  // v50: asks to update at start (MANTRA_MANIFEST kits/mac-updater)
-        VoiceLetter.shared.start()              // v76: first of our items, so it stands to the right of the others
+        VoiceLetter.shared.start()              // v76: first of our items, so it stands to the right of ▶ ■ SUB
         Owner.shared.begin()                    // v31: this app IS the engine: the voice comes and goes with it
         OtherSound.shared.start()               // v65: the other sound goes down while she speaks (Duck.swift)
         // v9 (18.10.2026): brought back by the star at login (--login), the subtitle runs and the window waits
