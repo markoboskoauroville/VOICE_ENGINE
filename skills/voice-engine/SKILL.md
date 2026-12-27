@@ -44,6 +44,7 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
 - Committed a `tests/__pycache__/*.pyc` once; .gitignore now covers it.
 
 ## Run log
+- 27.12.2026: v79 (the V right of Macro Recorder's item, so a macro can click it; find it with `macro ax-find "Voice Engine" "#voice-letter" --menus`); test_letter_v and --clicks PASS.
 - 27.12.2026: v78 (one item V with a drop-down, `voiceengine say`), built here, released, installed; test_letter_v and test_say PASS.
 - 27.12.2026: v77 (on = copper, off = gray), built here, released, installed; test_letter_v PASS.
 - 27.12.2026: v76 (the letter V), built here, released, installed by appinstall; test_letter_v PASS.
