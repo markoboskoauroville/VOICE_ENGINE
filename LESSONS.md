@@ -131,3 +131,8 @@ Sessions must be silent whether the app runs or not, so the state is `~/.mantra/
 ## 23.12.2026 (v74): "it dies when the Star restarts" was mostly the STOP button
 - Seven server deaths, three triggers: the old Star's Quit everything (1), STOP on the band (5: POST /speak/stop in voiced.log in the same second), the stale-panel relaunch (1). All met in applicationWillTerminate -> Switch.stopNow. Time beside another event is not its cause: read `log show --info` for process VoiceEngine (aevt,quit received, or a bare terminate:) and voiced.log.
 - From v74 STOP on the band quits the app but leaves the server up (before: both).
+
+## 27.12.2026 (v76): test the switch without touching his switch
+- VE_STATE_FILE and VE_VOICE_URL (environment) point a second copy of the app at a temp switch file and a stand-in server; `voiceengine` with HOME=<temp> uses the same temp file. No saving and restoring of Marko's live state.
+- nscolour("#hex") is calibrated RGB: #33D17A measured (51,213,148) on screen. For an exact colour use NSColor(srgbRed:...), measured (46,209,130) on the BenQ.
+- A status item is found in AX under the app's AXExtrasMenuBar; its picture: `screencapture -l <window id>` of its own layer-25 window (wincap only takes layer 0).

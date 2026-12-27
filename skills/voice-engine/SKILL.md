@@ -19,6 +19,8 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
   `"user": true` when the audio is gone; a reading that is on stops first (synchronous /speak/stop); a second
   click stops the repeat; a copper stop square while it plays; dimmed before anything was read. While a reading
   is on, ▶ ■ SUB stand to its left (MenuControls). It never takes focus.
+- **The letter V** (AX `voice-letter`, `app/VoiceLetter.swift`, v76): green = voice on, white = off, one click switches (the
+  same `GlobalVoice.shared` as the window's button). It stands while the app runs. Not a login item (his word 27.12.2026).
 - **Marko's "reply to the last talk" = REPLAY the audio**, never an answer box (v69/v70 built Answer Claude and
   were wrong; he: "I'm not at my room, you say something, I didn't hear you, I come and press this arrow").
   Nothing on the subtitle opens Answer Claude any more (v73).
@@ -32,6 +34,7 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
   background; a `gh run watch` that exits early is not a conclusion.
 - Tests, always under `guard run --estimate N --spotlight "Voice Engine" --`: `tests/test_replay_arrow.py`
   (arrow during reading too, repeat, stop, stays), `tests/test_update_button.py` (button → newest-version alert),
+  `tests/test_letter_v.py` (the V, on its own copy of the switch),
   `tests/test_band.py` (subtitle band; `--clicks` places, `--keys` buttons, each its own guard run). AX ids: `replay-last`, `update`, `sub`, `voice-engine-switch`.
 
 ## Mistakes already made
@@ -40,6 +43,7 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
 - Committed a `tests/__pycache__/*.pyc` once; .gitignore now covers it.
 
 ## Run log
+- 27.12.2026: v76 (the letter V), built here, released, installed by appinstall; test_letter_v PASS.
 - 26.12.2026: v75 (band click = vanish + stop), first local build, installed by appinstall; test_band --clicks/--keys,
   replay arrow and quit-keeps-server PASS.
 - 17.12.2026: v69–v72 (replay arrow always + UPDATE button). Runs 50067506635 (re-run after queue cancel) and
