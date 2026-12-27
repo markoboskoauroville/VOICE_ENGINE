@@ -40,7 +40,7 @@ import AppKit
 // web/index.html); everything on it is a call on the app's API door (Door.swift, Api.swift, API.md). The settings window of v1-v79
 // and the drop-down of v78 are gone. Test: tests/test_door.py.
 // v81: opened right after the start, the page waits until the V has its place in the bar (it opened beside it or outside the screen).
-let VERSION = 81
+let VERSION = 82
 /// the app's own preferences; a test names its own set
 let PREFS = ProcessInfo.processInfo.environment["VE_PREFS"].flatMap { UserDefaults(suiteName: $0) } ?? UserDefaults.standard
 let APP_NAME = "Voice Engine (Mantra)"
@@ -276,6 +276,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         if let i = a.firstIndex(of: "--test-subtitle") { SubtitleEngine.shared.test(i + 1 < a.count ? a[i + 1] : "Marko, this is a test of the subtitle.", 8); return }
         Updater.checkAtStart()                  // v50: asks to update at start (MANTRA_MANIFEST kits/mac-updater)
         Api.shared.start()                      // v80: the API door, 127.0.0.1:8987
+        Dictation.shared.start()                // v82: the dictation engine on F1
         VoiceLetter.shared.start()              // v76: first of our items, so it stands to the right of ▶ ■ SUB
         Owner.shared.begin()                    // v31: this app IS the engine: the voice comes and goes with it
         OtherSound.shared.start()               // v65: the other sound goes down while she speaks (Duck.swift)

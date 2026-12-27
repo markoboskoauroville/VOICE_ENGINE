@@ -13,6 +13,8 @@ Speaking itself stays with MANTRA_VOICE, 127.0.0.1:8837 (its own API.md).
 | `POST /queue/clear` | empties the queue, the reading now playing goes on |
 | `POST /set {"speed": 1.2, "size": 4}` | one or more settings; one bad value and nothing changes (400); a number past the end is held at the end |
 | `POST /target {"id": "nothing", "on": true}` | where it speaks: `mac`, `pixel1`, `pixel7`, `nothing`, several at once; a phone that does not answer: 409 and the reason |
+| `GET /dictation` | which dictation engine has F1: `engine`, `switching`, `engines` (each `id`, `name`, `installed`, `running`, `key`, `f1`, `why`) |
+| `POST /dictation {"engine": "vox"}` | `vox`, `handy`, `speechify`: quits the others, starts this one, keeps the choice; not installed, or Vox is taking a dictation: 409 and the reason |
 | `POST /targets/scan` | looks for the phones again |
 | `POST /hear` | a spoken sample. ALOUD |
 | `POST /subtitle/test` | a test subtitle on the screen, 4 s |
@@ -24,5 +26,6 @@ Speaking itself stays with MANTRA_VOICE, 127.0.0.1:8837 (its own API.md).
 Settings: engine speed volume voice model · duck · subtitles size bold colour word wordbg offset linger alwaysOn · benq position
 column band grey bandmain · pin. A new setting is one line in `Api.all`; the page draws it by itself.
 
-A test copy has everything of its own: `VE_DOOR_PORT VE_VOICE_URL VE_STATE_FILE VE_SUBTITLE_FILE VE_LAST_DIR VE_VOICEOUT VE_PREFS`
-(see `tests/test_door.py`).
+A test copy has everything of its own: `VE_DOOR_PORT VE_VOICE_URL VE_STATE_FILE VE_SUBTITLE_FILE VE_LAST_DIR VE_VOICEOUT VE_PREFS
+VE_DICTATION_TEST VE_DICTATION_BOOT`
+(see `tests/test_door.py`, `tests/test_dictation.py`).

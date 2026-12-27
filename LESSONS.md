@@ -1,3 +1,7 @@
+- v82 (27.12.2026): a real F1 press carries the fn flag on a Mac; Handy compares it exactly, so its shortcut is "fn+f1", never "f1".
+- v82: Handy started for a FILE (`handy -f x.wav`) counts as a running app: Coordinator's OneOfThree quit Vox for it. After any Handy command: see that Vox is alive.
+- v82: Handy running is not Handy listening: without his two permissions it registers no key. The proof is "Shortcuts initialized successfully" in ~/Library/Logs/com.pais.handy/handy.log.
+- v82: `pgrep -f` reads "(Mantra)" as a pattern: re.escape the path.
 # LESSONS
 
 **27.12.2026, v77.** A window capture is tagged with the screen's profile (BenQ LCD); converting it back to sRGB came out 8 off

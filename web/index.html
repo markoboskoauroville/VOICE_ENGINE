@@ -50,6 +50,7 @@ button.row{cursor:pointer}
 </header>
 <main data-panel-col="main">
   <section data-panel="targets" data-title="Where it speaks"><div id="targets"></div><div data-group="targets"></div></section>
+  <section data-panel="dictation" data-title="Dictation, the engine on F1"><div id="dictation"></div></section>
   <section data-panel="voice" data-title="Voice"><div data-group="voice"></div><button class="act" data-post="/hear" data-find>Hear it</button></section>
   <section data-panel="subtitles" data-title="Subtitles"><div data-group="subtitles"></div><button class="act" data-post="/subtitle/test" data-find>Show a test subtitle</button></section>
   <section data-panel="place" data-title="Subtitle place and background"><div data-group="place"></div></section>
@@ -127,6 +128,8 @@ function paint() {
   $("clear").textContent = S.queue ? `Clear queue (${S.queue})` : "Clear queue"; $("clear").disabled = !S.queue;
   $("last").textContent = S.last || "Nothing has been read yet"; $("last").title = S.last.slice(0, 400);
   let changed = fill($("targets"), "targets", S.targets, t => toggle(t.name, t.why, t.on, !t.up && !t.on, () => t.up || t.on ? act("/target", { id: t.id, on: !t.on }) : say(t.why)));
+  changed = fill($("dictation"), "dictation", S.dictation.engines.map(e => ({ ...e, on: e.running && e.id === S.dictation.engine })), e =>
+    toggle(e.name, e.why, e.on, !e.installed, () => { if (!e.installed) return say(e.why); if (!e.on) { say("Switching to " + e.name); act("/dictation", { engine: e.id }); } })) || changed;
   for (const h of document.querySelectorAll("[data-group]"))
     changed = fill(h, h.dataset.group, S.settings.filter(s => s.group === h.dataset.group), row) || changed;
   changed = fill($("server"), "server", [S.server.up], up => toggle("Voice server", up ? "Running. Off also closes this app" : "Stopped", up, false, () => act("/server", { on: !up }))) || changed;

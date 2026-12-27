@@ -159,7 +159,7 @@ final class Api {
         return Answer(200, ["ok": true, "version": VERSION, "on": GlobalVoice.fileOn(), "closing": c, "last": last, "replaying": replaying,
             "queue": s?["queue"] ?? 0, "speaking": s?["on"] ?? false, "from": s?["from"] ?? "",
             "server": ["up": v != nil, "cloned": v?["server"] ?? false], "page": ["open": open, "ready": d],
-            "targets": targets(), "settings": all(v, vol, s).map(\.json)])
+            "targets": targets(), "dictation": Dictation.shared.json, "settings": all(v, vol, s).map(\.json)])
     }
 
     private func file(_ name: String, _ type: String) -> Answer {
@@ -178,6 +178,7 @@ final class Api {
             case "/panels.js": return file("panels.js", "text/javascript; charset=utf-8")
             case "/health": return Answer(200, ["ok": true, "app": APP_NAME, "version": VERSION])
             case "/state": return state()
+            case "/dictation": return Answer(200, Dictation.shared.json.merging(["ok": true]) { a, _ in a })
             default: return Answer(404, ["ok": false, "error": "no such address"])
             }
         }
@@ -212,6 +213,11 @@ final class Api {
         case "/target":
             guard let id = r.json["id"] as? String, let on else { return Answer(400, ["ok": false, "error": "id and on"]) }
             return setTarget(id, on)
+        case "/dictation":
+            guard let id = r.json["engine"] as? String else { return Answer(400, ["ok": false, "error": "engine: vox, handy or speechify"]) }
+            do { _ = try Dictation.shared.use(id); return Answer(200, Dictation.shared.json.merging(["ok": true]) { a, _ in a }) }
+            catch Dictation.Failure.said(let code, let words) { return Answer(code, ["ok": false, "error": words]) }
+            catch { return Answer(503, ["ok": false, "error": "\(error)"]) }
         case "/targets/scan": voiceout(["scan"]); return Answer(200, ["ok": true, "targets": targets()])
         case "/server":
             guard let on else { return Answer(400, ["ok": false, "error": "on: true or false"]) }
