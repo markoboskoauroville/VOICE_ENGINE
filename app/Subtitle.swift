@@ -42,6 +42,7 @@ struct Speaking: Decodable {
     var state: String?       // v68: the engine's one state: idle | speaking | interrupted | error (MANTRA_VOICE EngineState)
     var state_why: String?   // v68: why it is in that state
     var error: String?       // v68: the reading's last error, shown as one short line in the band
+    var reading: Int?        // v84: which reading this is (the server's number), so a restarted one is told from the next
 }
 
 /// v68 (Marko, 14.12.2026: "They are stuck on the screen ... make the application enterprise grade"): the band's ONE state,

@@ -11,6 +11,7 @@ final class ReplayLast: NSObject {
     let dir = ProcessInfo.processInfo.environment["VE_LAST_DIR"] ?? NSString(string: "~/.voice_engine/last").expandingTildeInPath   // a test names its own
     private(set) var replaying = false
     private var startedAt = Date.distantPast
+    private var restarted: Int?          // v84: the reading the arrow started again; nil for a replay of a saved one
     /// the words Replay would read now; always the newest file (until v77 the first one found was kept for the app's whole life)
     var lastWords: String { newest().map(text) ?? "" }
 
@@ -36,13 +37,23 @@ final class ReplayLast: NSObject {
     // every answer of GET /speaking, through MenuControls.heard: the end of the replay
     func tick(_ st: Speaking) {
         if replaying && !st.on && Date().timeIntervalSince(startedAt) > 2 { replaying = false }
+        if replaying && restarted != nil && st.reading != restarted { replaying = false }   // the next one in the queue
     }
 
-    // ONE click, ANY time (v72): hear the last message again — a reading that is on now stops first, so the repeat
-    // is heard at once, not queued behind it. A second click while the repeat plays: stop.
+    // ONE click, ANY time (v72): hear the last message again. A second click while the repeat plays: stop.
+    // v84: the last message is the newest one he has begun to hear, so while a reading is on it is THAT one: it starts
+    // again from its first sentence (POST /speak/top), once, and the ones waiting behind it still follow.
     @objc func pressed() {
+        let now = sync("/speaking").flatMap { try? JSONDecoder().decode(Speaking.self, from: $0) }
+        if let st = now, st.on {
+            if replaying && (restarted == nil || restarted == st.reading) { post("/speak/stop"); replaying = false; return }
+            // nothing sounds yet ("making"): it is about to be read from its first sentence anyway
+            if st.phase == "playing" { _ = sync("/speak/top", "{}"); restarted = st.reading; replaying = true; startedAt = Date() }
+            return
+        }
         if replaying { post("/speak/stop"); replaying = false; return }
         guard let r = newest(), !text(r).isEmpty else { return }
+        restarted = nil
         stopNow()
         var body: [String: Any] = ["user": true, "from": "replay"]
         if available(r) {
@@ -59,13 +70,20 @@ final class ReplayLast: NSObject {
         }.resume()
     }
 
-    // a synchronous stop, so the repeat is not queued behind the reading that is on now (stopAndExit's pattern)
-    private func stopNow() {
-        var r = URLRequest(url: URL(string: VOICE_URL + "/speak/stop")!, timeoutInterval: 1.5)
-        r.httpMethod = "POST"; r.httpBody = Data("{\"clear\": true}".utf8)
-        r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+    // a synchronous stop, so the repeat is not queued behind a reading that began a moment ago (stopAndExit's pattern)
+    private func stopNow() { _ = sync("/speak/stop", "{\"clear\": true}") }
+
+    // one request to the voice server, waited for (1.5 s at most); body nil = GET
+    private func sync(_ path: String, _ body: String? = nil) -> Data? {
+        var r = URLRequest(url: URL(string: VOICE_URL + path)!, timeoutInterval: 1.5)
+        if let body {
+            r.httpMethod = "POST"; r.httpBody = Data(body.utf8)
+            r.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        }
         let done = DispatchSemaphore(value: 0)
-        URLSession.shared.dataTask(with: r) { _, _, _ in done.signal() }.resume()
+        var out: Data?
+        URLSession.shared.dataTask(with: r) { d, _, _ in out = d; done.signal() }.resume()
         _ = done.wait(timeout: .now() + 1.5)
+        return out
     }
 }
