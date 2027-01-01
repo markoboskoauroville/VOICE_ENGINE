@@ -16,6 +16,8 @@ from AppKit import NSBitmapImageRep, NSColor, NSWorkspace
 from ApplicationServices import (AXUIElementCopyAttributeValue, AXUIElementCreateApplication, AXUIElementPerformAction,
                                  AXValueGetValue, kAXValueCGPointType)
 
+sys.path.insert(0, os.path.expanduser('~/Developer/MACRO_SKILLS/tools')); import hand
+
 APP = os.environ.get('VE_APP', '/Applications/Voice Engine (Mantra).app')
 HIS = os.path.expanduser('~/.mantra/voice_engine_state')
 TMP = tempfile.mkdtemp(prefix='voice_v_')
@@ -171,7 +173,12 @@ def colour(pid, name):
     return name
 
 
+def press(e):
+    with hand.held('Voice Engine test: a press on its own V'): assert AXUIElementPerformAction(e, 'AXPress') == 0
+
+
 def main():
+    hand.check()       # no input guard = exit 3, nothing touched (1.1.2027)
     mine = his()
     talk(1, 'An older talk.')
     os.makedirs(os.path.dirname(FILE)); open(FILE, 'w').write('off\n')
@@ -191,9 +198,9 @@ def main():
         assert who != p.pid, 'the app took the focus at start'
         if '--clicks' in sys.argv: clicks(p.pid, val); return
 
-        assert AXUIElementPerformAction(letter(p.pid), 'AXPress') == 0
+        press(letter(p.pid))
         assert until(lambda: page(p.pid), 3) is not None, 'a press did not open the page'
-        assert AXUIElementPerformAction(letter(p.pid), 'AXPress') == 0
+        press(letter(p.pid))
         assert until(lambda: page(p.pid) is None, 3) is not None, 'a second press did not close the page'
         assert (val(), state()) == ('off', 'off') and not posts, 'a press on the V switched the voice'
         assert front() == who, 'the page took the focus'
