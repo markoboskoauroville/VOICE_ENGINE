@@ -59,3 +59,10 @@ triggers: "Voice Engine (Mantra), the Mac menu-bar voice app (repo VOICE_ENGINE,
 - 17.12.2026: v69–v72 (replay arrow always + UPDATE button). Runs 50067506635 (re-run after queue cancel) and
   50075937678 green; releases v71/v72 Latest; installed via updater; both tests PASS under the guard; icon
   capture whole. Memory: MANTRA_MANIFEST memory/notes/voice-engine/replay-arrow-means-repeat.md.
+
+## Never the Mac's robotic voice (Marko, 02.01.2027)
+
+His words: "Please never talk with this robotic voice of computer. If Gabrijela is not working, you work with Speechify Croatian voice woman."
+- macOS `say` (Lana or any other system voice) is never used to talk to him or his family, not as a fallback and not in a file.
+- Croatian order: Gabrijela (Edge, hr-HR-GabrijelaNeural), then Speechify with a Croatian WOMAN's voice. Both fail: no voice, write it in the chat.
+- Lines for a live session (a shoot, a guide) are made as files BEFORE people stand in place, and each file is checked (not empty, has a length).
